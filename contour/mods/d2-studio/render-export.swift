@@ -388,11 +388,13 @@ func draw(_ document: Document, in context: CGContext, pixelScale: Double) throw
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): try color(ink),
             ]
+            let ascent = Double(CTFontGetAscent(font))
+            let descent = Double(CTFontGetDescent(font))
             for line in lines where !line.text.isEmpty {
                 let text = CTLineCreateWithAttributedString(NSAttributedString(string: line.text, attributes: attributes))
                 let width = CTLineGetTypographicBounds(text, nil, nil, nil)
                 let x = line.x + (primitive.textAlign == "left" ? 0 : primitive.textAlign == "right" ? line.width - width : (line.width - width) / 2)
-                let baseline = line.y + (line.height - CTFontGetAscent(font) - CTFontGetDescent(font)) / 2 + CTFontGetAscent(font)
+                let baseline = line.y + (line.height - ascent - descent) / 2 + ascent
                 context.saveGState()
                 context.translateBy(x: x, y: baseline)
                 context.scaleBy(x: 1, y: -1)
