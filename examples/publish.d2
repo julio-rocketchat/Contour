@@ -1,0 +1,11 @@
+direction: right
+
+draft: Draft {shape: page}
+review: Reviewed? {shape: diamond}
+release: Publish {style.border-radius: 12}
+revise: Revise {style.border-radius: 12}
+
+draft -> review
+review -> release: Yes
+review -> revise: No
+revise -> draft

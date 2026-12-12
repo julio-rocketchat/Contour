@@ -1,0 +1,6 @@
+The Contour MIT license does not replace the terms for third-party artwork.
+
+Kubernetes resource icons: Kubernetes Authors, Apache-2.0. See kubernetes/NOTICE.txt and kubernetes/LICENSE.txt.
+Lucide icons and Feather-derived designs: ISC and MIT. See security/NOTICE.txt and security/LICENSE.txt for copyright, modifications and upstream sources.
+
+provenance.json records individual sources, changes and checksums. Marks remain the property of their respective owners; inclusion does not imply endorsement.

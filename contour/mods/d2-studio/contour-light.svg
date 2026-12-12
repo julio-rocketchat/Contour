@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="136" viewBox="0 10 168 136" fill="none" stroke-width="6" stroke-linecap="round">
+  <title>Contour — Terrain Graphite</title>
+  <path stroke="#B1B6BF" d="M5 61C30 61 34 14 67 14S105 61 132 48Q148 41 163 19"/>
+  <path stroke="#969CA7" d="M5 77C33 77 37 30 69 30S105 77 134 64Q150 57 163 35"/>
+  <path stroke="#7B828F" d="M5 93C36 93 40 46 71 46S105 93 136 80Q152 73 163 51"/>
+  <path stroke="#606773" d="M5 109C39 109 43 62 73 62S105 109 138 96Q154 89 163 67"/>
+  <path stroke="#414653" d="M5 125C42 125 46 78 75 78S105 125 140 112Q156 105 163 83"/>
+  <path stroke="#23252C" d="M5 141C45 141 49 94 77 94S105 141 142 128Q158 121 163 99"/>
+</svg>

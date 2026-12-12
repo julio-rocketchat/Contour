@@ -1,0 +1,1024 @@
+{
+  "version": 1,
+  "revision": "contour-8c9c9bfac2945c45",
+  "packs": [
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes Resources",
+      "version": "1b20e8f66c13f35a59b690958610bdcac51ae93a",
+      "source": "https://github.com/kubernetes/community/tree/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons",
+      "license": "Apache-2.0 (chosen from Apache-2.0 OR CC-BY-4.0); Linux Foundation trademark guidelines apply; see icons/kubernetes/LICENSE.txt",
+      "icons": [
+        {
+          "id": "pod",
+          "name": "Pod",
+          "file": "mods/d2-studio/icons/kubernetes/pod.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "pod",
+            "po",
+            "container"
+          ],
+          "sha256": "3356f7ca970f811da2b1aa34a0f13e846255378727809ab6629837a842db0a2d"
+        },
+        {
+          "id": "deploy",
+          "name": "Deployment",
+          "file": "mods/d2-studio/icons/kubernetes/deploy.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "deploy",
+            "deployment",
+            "rollout"
+          ],
+          "sha256": "d96f6e93a0f57ca9583b2120e3ddb4453afb5a29aa6d8c1360e8eb8e458489f7"
+        },
+        {
+          "id": "rs",
+          "name": "ReplicaSet",
+          "file": "mods/d2-studio/icons/kubernetes/rs.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "rs",
+            "replicaset",
+            "replica"
+          ],
+          "sha256": "234adcccb525efccc79dd996bdc18d73b5ac57c74beb8ee8549726f6b2beb5a7"
+        },
+        {
+          "id": "sts",
+          "name": "StatefulSet",
+          "file": "mods/d2-studio/icons/kubernetes/sts.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "sts",
+            "statefulset",
+            "stateful"
+          ],
+          "sha256": "a35e5fafa0d5d642eeb5edbe4692716e95a763188ef16d0ec1476b7e082ece27"
+        },
+        {
+          "id": "ds",
+          "name": "DaemonSet",
+          "file": "mods/d2-studio/icons/kubernetes/ds.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "ds",
+            "daemonset",
+            "daemon"
+          ],
+          "sha256": "5acb397d5b55f6a4c1fb6750a7ff5faa6f846f4d82b59ec06f0b80faebfcd19d"
+        },
+        {
+          "id": "job",
+          "name": "Job",
+          "file": "mods/d2-studio/icons/kubernetes/job.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "job",
+            "batch"
+          ],
+          "sha256": "1f0f273f4271b2a5b22c1422d82187579f548619c8c030f9e2226bccfb3ce67f"
+        },
+        {
+          "id": "cronjob",
+          "name": "CronJob",
+          "file": "mods/d2-studio/icons/kubernetes/cronjob.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "cj",
+            "cronjob",
+            "schedule"
+          ],
+          "sha256": "7cbd1aba0bfd3570e512ab1a0f1f4ecf11c1148bb96a3e38d93fa0a0ef51f262"
+        },
+        {
+          "id": "hpa",
+          "name": "HPA",
+          "file": "mods/d2-studio/icons/kubernetes/hpa.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "hpa",
+            "autoscaler",
+            "scaling",
+            "Horizontal Pod Autoscaler"
+          ],
+          "sha256": "7b92a11ab6050825927bc91bf654499a02e8f8488b059d2578ab22037900fbed"
+        },
+        {
+          "id": "vpa",
+          "name": "VPA",
+          "file": "mods/d2-studio/icons/kubernetes/vpa.svg",
+          "category": "Workloads",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "vpa",
+            "autoscaler",
+            "resources",
+            "Vertical Pod Autoscaler"
+          ],
+          "sha256": "05c86a9acc4aff55bb20f3c94399368b82417f21961de1f92b3f0a1301da0aae"
+        },
+        {
+          "id": "svc",
+          "name": "Service",
+          "file": "mods/d2-studio/icons/kubernetes/svc.svg",
+          "category": "Networking",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "svc",
+            "service",
+            "discovery",
+            "clusterip"
+          ],
+          "sha256": "a86fad881253c4d7abbe7413c0efbca2e7dde7e54a55774f79349494bd823990"
+        },
+        {
+          "id": "ing",
+          "name": "Ingress",
+          "file": "mods/d2-studio/icons/kubernetes/ing.svg",
+          "category": "Networking",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "ing",
+            "ingress",
+            "http",
+            "route"
+          ],
+          "sha256": "66ac75442eff83ef51a8d1ef01edd858cc621b0f43ff60e2170f1d10c4d49813"
+        },
+        {
+          "id": "ep",
+          "name": "Endpoints",
+          "file": "mods/d2-studio/icons/kubernetes/ep.svg",
+          "category": "Networking",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "ep",
+            "endpoints",
+            "backend"
+          ],
+          "sha256": "98f6e8adc3859cc625ee5ea67d3858b05dd4841dd8583b195a171c92a6b79bd4"
+        },
+        {
+          "id": "netpol",
+          "name": "NetworkPolicy",
+          "file": "mods/d2-studio/icons/kubernetes/netpol.svg",
+          "category": "Networking",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "netpol",
+            "networkpolicy",
+            "network policy",
+            "firewall"
+          ],
+          "sha256": "99ec4a960470a6cc38cb78eb571d8f6f39f41622d03e1fc85dadd4a6608e9d3d"
+        },
+        {
+          "id": "cm",
+          "name": "ConfigMap",
+          "file": "mods/d2-studio/icons/kubernetes/cm.svg",
+          "category": "Configuration",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "cm",
+            "configmap",
+            "config map",
+            "configuration"
+          ],
+          "sha256": "79cd881b717aed580d90a83f4c67c7f2c2b5672a26669ef61d0ddd2da6aac2af"
+        },
+        {
+          "id": "secret",
+          "name": "Secret",
+          "file": "mods/d2-studio/icons/kubernetes/secret.svg",
+          "category": "Security & Identity",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "secret",
+            "credential",
+            "password"
+          ],
+          "sha256": "144fb9972d456ef172fcebbe6a6d7d4921254c6586b0381962c9add0b34468c2"
+        },
+        {
+          "id": "sa",
+          "name": "ServiceAccount",
+          "file": "mods/d2-studio/icons/kubernetes/sa.svg",
+          "category": "Security & Identity",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "sa",
+            "serviceaccount",
+            "service account",
+            "identity"
+          ],
+          "sha256": "fd113e685c6842c074f8916cdd2424241fcaa64dabddce82f9ad60f9b1d93285"
+        },
+        {
+          "id": "role",
+          "name": "Role",
+          "file": "mods/d2-studio/icons/kubernetes/role.svg",
+          "category": "Security & Identity",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "role",
+            "rbac",
+            "authorization"
+          ],
+          "sha256": "4b3c4407e2ffe7fac8599aea02e0f45c720ba81a6891c37f1678ba89c75048e6"
+        },
+        {
+          "id": "rb",
+          "name": "RoleBinding",
+          "file": "mods/d2-studio/icons/kubernetes/rb.svg",
+          "category": "Security & Identity",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "rb",
+            "rolebinding",
+            "rbac"
+          ],
+          "sha256": "68e9b6ec0f9771ddca87dab21dfc7c66866c1837fa62e703e45a206adfa21f7f"
+        },
+        {
+          "id": "c-role",
+          "name": "ClusterRole",
+          "file": "mods/d2-studio/icons/kubernetes/c-role.svg",
+          "category": "Security & Identity",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "clusterrole",
+            "cluster role",
+            "rbac"
+          ],
+          "sha256": "d3c575d16b61b1ec9f4d7c5a053d23a8e259798dc479a3783b7d2af1709c0a8f"
+        },
+        {
+          "id": "crb",
+          "name": "ClusterRoleBinding",
+          "file": "mods/d2-studio/icons/kubernetes/crb.svg",
+          "category": "Security & Identity",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "crb",
+            "clusterrolebinding",
+            "rbac"
+          ],
+          "sha256": "43c8ee863fc6d3a690fce223f6e173bed3f988f147370d65e0d15b1c376aafd4"
+        },
+        {
+          "id": "ns",
+          "name": "Namespace",
+          "file": "mods/d2-studio/icons/kubernetes/ns.svg",
+          "category": "Configuration",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "ns",
+            "namespace",
+            "tenant"
+          ],
+          "sha256": "6539e288ca6f5ce9c88aedf8520301618d0b1e0115783483104096b0c5a8ad19"
+        },
+        {
+          "id": "crd",
+          "name": "CRD",
+          "file": "mods/d2-studio/icons/kubernetes/crd.svg",
+          "category": "Configuration",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "crd",
+            "custom resource",
+            "operator",
+            "CustomResourceDefinition"
+          ],
+          "sha256": "099c4a2f555134b9cdb2ead2d5d5c2c78da84516c5f0f7c2b2e88d7e9fc825f4"
+        },
+        {
+          "id": "quota",
+          "name": "ResourceQuota",
+          "file": "mods/d2-studio/icons/kubernetes/quota.svg",
+          "category": "Configuration",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "quota",
+            "resourcequota",
+            "limits"
+          ],
+          "sha256": "106a65ac31e998a35316e37a46a531faa2475d3546043c93b418a867fc8f8dd5"
+        },
+        {
+          "id": "limits",
+          "name": "LimitRange",
+          "file": "mods/d2-studio/icons/kubernetes/limits.svg",
+          "category": "Configuration",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "limits",
+            "limitrange",
+            "resources"
+          ],
+          "sha256": "5fc6beb333b380c11a38dddb6a94a0b18bb1d4c74f095de1497dcf67c05d9728"
+        },
+        {
+          "id": "pv",
+          "name": "PV",
+          "file": "mods/d2-studio/icons/kubernetes/pv.svg",
+          "category": "Storage",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "pv",
+            "persistentvolume",
+            "volume",
+            "PersistentVolume"
+          ],
+          "sha256": "93d6ccca227c8631eaac916fc37911d5c16e07607cbd4bfb8825e2972c22ad66"
+        },
+        {
+          "id": "pvc",
+          "name": "PVC",
+          "file": "mods/d2-studio/icons/kubernetes/pvc.svg",
+          "category": "Storage",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "pvc",
+            "persistentvolumeclaim",
+            "claim",
+            "PersistentVolumeClaim"
+          ],
+          "sha256": "1be3839623947b0c6d3283538f213c2793398c720dc8f739436371e96462bb26"
+        },
+        {
+          "id": "sc",
+          "name": "StorageClass",
+          "file": "mods/d2-studio/icons/kubernetes/sc.svg",
+          "category": "Storage",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "sc",
+            "storageclass",
+            "provisioner"
+          ],
+          "sha256": "829f6a257572269ab97e6967aeabef76dd9ab23d93cfcc4d5f43dd754a8162c6"
+        },
+        {
+          "id": "vol",
+          "name": "Volume",
+          "file": "mods/d2-studio/icons/kubernetes/vol.svg",
+          "category": "Storage",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "volume",
+            "vol",
+            "disk"
+          ],
+          "sha256": "07624349d456d064e411b3a3710370be6487568808b72e2dfc97ca5c78f5d020"
+        },
+        {
+          "id": "node",
+          "name": "Node",
+          "file": "mods/d2-studio/icons/kubernetes/node.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "node",
+            "worker",
+            "machine"
+          ],
+          "sha256": "a99367b8a805d9bbc91ef82cf47c8a243fe4e6dd8ff2ce4342f597c2cbec965a"
+        },
+        {
+          "id": "control-plane",
+          "name": "Control Plane",
+          "file": "mods/d2-studio/icons/kubernetes/control-plane.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "control plane",
+            "master",
+            "cluster"
+          ],
+          "sha256": "781a768bc7c6f6fcf796e9bebc10692fbabcf3f680945191e6cedc5819ac03e2"
+        },
+        {
+          "id": "etcd",
+          "name": "etcd",
+          "file": "mods/d2-studio/icons/kubernetes/etcd.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "kubernetes",
+            "k8s",
+            "etcd",
+            "datastore",
+            "consensus",
+            "etcd (cluster datastore)"
+          ],
+          "sha256": "d700f6d4ca360656b29138fe3424ead6d7e89ce46f2eb3b932df92e67e378d0e"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security & Actors (Lucide)",
+      "version": "2f44fd7ca3943a86f73de4416ab316c8261eb232",
+      "source": "https://github.com/lucide-icons/lucide/tree/2f44fd7ca3943a86f73de4416ab316c8261eb232",
+      "license": "ISC; Feather-derived icons additionally MIT; see icons/security/LICENSE.txt",
+      "icons": [
+        {
+          "id": "user-round",
+          "name": "User",
+          "file": "mods/d2-studio/icons/security/user-round.svg",
+          "category": "Actors",
+          "tags": [
+            "lucide",
+            "security",
+            "user",
+            "person",
+            "actor",
+            "customer"
+          ],
+          "sha256": "ecd0bf2da0237778991fb0eef2c201488e6d3ba8e3187ebd6bde27def0e088cf",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/user-round-light.svg",
+            "dark": "mods/d2-studio/icons/security/user-round-dark.svg"
+          }
+        },
+        {
+          "id": "users-round",
+          "name": "Users",
+          "file": "mods/d2-studio/icons/security/users-round.svg",
+          "category": "Actors",
+          "tags": [
+            "lucide",
+            "security",
+            "users",
+            "group",
+            "team"
+          ],
+          "sha256": "932e0141d7a3b6a57b1ec0e43474600b35df55e9929c4594f0d557bd9fad49c4",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/users-round-light.svg",
+            "dark": "mods/d2-studio/icons/security/users-round-dark.svg"
+          }
+        },
+        {
+          "id": "user-round-cog",
+          "name": "Administrator",
+          "file": "mods/d2-studio/icons/security/user-round-cog.svg",
+          "category": "Actors",
+          "tags": [
+            "lucide",
+            "security",
+            "administrator",
+            "admin",
+            "operator"
+          ],
+          "sha256": "101f1e108ea6ddeefc7feb917393b2d09959fa9794d61be355e2ca9a6d231758",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/user-round-cog-light.svg",
+            "dark": "mods/d2-studio/icons/security/user-round-cog-dark.svg"
+          }
+        },
+        {
+          "id": "bot",
+          "name": "Automation Bot",
+          "file": "mods/d2-studio/icons/security/bot.svg",
+          "category": "Actors",
+          "tags": [
+            "lucide",
+            "security",
+            "bot",
+            "service",
+            "automation",
+            "machine identity"
+          ],
+          "sha256": "4108fc3397b0c9144bd85929e32cf0dbcdbd35d9ceead449ef898839900b8006",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/bot-light.svg",
+            "dark": "mods/d2-studio/icons/security/bot-dark.svg"
+          }
+        },
+        {
+          "id": "skull",
+          "name": "Threat Actor",
+          "file": "mods/d2-studio/icons/security/skull.svg",
+          "category": "Actors",
+          "tags": [
+            "lucide",
+            "security",
+            "attacker",
+            "adversary",
+            "threat actor",
+            "malicious"
+          ],
+          "sha256": "0ff9368a11c275f1ec56046d8936de3bfd2cd02b65a3c0997d4fd04d24dceb9a",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/skull-light.svg",
+            "dark": "mods/d2-studio/icons/security/skull-dark.svg"
+          }
+        },
+        {
+          "id": "shield-check",
+          "name": "Security Control",
+          "file": "mods/d2-studio/icons/security/shield-check.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "shield",
+            "control",
+            "protected",
+            "security"
+          ],
+          "sha256": "66fba6746eb79a4ced9db47fc936d6db264005a46d1eaec0baca3de0f8efdf0f",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/shield-check-light.svg",
+            "dark": "mods/d2-studio/icons/security/shield-check-dark.svg"
+          }
+        },
+        {
+          "id": "shield-alert",
+          "name": "Security Alert",
+          "file": "mods/d2-studio/icons/security/shield-alert.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "alert",
+            "threat",
+            "incident"
+          ],
+          "sha256": "188522e34f798b088970cf70f2f9d86adf620c54e818b81b77b23c02701c7a0a",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/shield-alert-light.svg",
+            "dark": "mods/d2-studio/icons/security/shield-alert-dark.svg"
+          }
+        },
+        {
+          "id": "shield-off",
+          "name": "Unprotected",
+          "file": "mods/d2-studio/icons/security/shield-off.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "unprotected",
+            "disabled",
+            "bypass"
+          ],
+          "sha256": "7dfab5d21a6e83c5b67c025a9131ced800753ab2bd37034ed01cdd079f430755",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/shield-off-light.svg",
+            "dark": "mods/d2-studio/icons/security/shield-off-dark.svg"
+          }
+        },
+        {
+          "id": "lock-keyhole",
+          "name": "Encryption",
+          "file": "mods/d2-studio/icons/security/lock-keyhole.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "lock",
+            "encryption",
+            "tls",
+            "confidentiality"
+          ],
+          "sha256": "9c212210cb0b7d7ab649083cb9947f1332f3522a5ed00b033175509d82b2b069",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/lock-keyhole-light.svg",
+            "dark": "mods/d2-studio/icons/security/lock-keyhole-dark.svg"
+          }
+        },
+        {
+          "id": "key-round",
+          "name": "Key",
+          "file": "mods/d2-studio/icons/security/key-round.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "key",
+            "kms",
+            "secret",
+            "cryptography",
+            "Cryptographic Key"
+          ],
+          "sha256": "c9fd6b9b59ca7fd48d4cfc0a16bebe95fd79cf2adc1f00625502c14d48ec559f",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/key-round-light.svg",
+            "dark": "mods/d2-studio/icons/security/key-round-dark.svg"
+          }
+        },
+        {
+          "id": "fingerprint",
+          "name": "Authentication",
+          "file": "mods/d2-studio/icons/security/fingerprint.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "authentication",
+            "biometric",
+            "identity"
+          ],
+          "sha256": "53b1e3c8e6ec7e5e65d36f25fc2dc85c6196b365e1a32aba3c9868dcbdb930bd",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/fingerprint-light.svg",
+            "dark": "mods/d2-studio/icons/security/fingerprint-dark.svg"
+          }
+        },
+        {
+          "id": "badge-check",
+          "name": "Certificate",
+          "file": "mods/d2-studio/icons/security/badge-check.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "certificate",
+            "signature",
+            "attestation",
+            "verified"
+          ],
+          "sha256": "5cd757aca579c15b25d4fdc67c0ab40bf0149c6bf10b332d5378082c0607a51a",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/badge-check-light.svg",
+            "dark": "mods/d2-studio/icons/security/badge-check-dark.svg"
+          }
+        },
+        {
+          "id": "scan-face",
+          "name": "Identity Check",
+          "file": "mods/d2-studio/icons/security/scan-face.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "identity",
+            "verification",
+            "authentication",
+            "Identity Verification"
+          ],
+          "sha256": "dfd0d705c7c1da8b75be8d989cb0ddb34d3b3f90ea76da761ce6e454dceea3b0",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/scan-face-light.svg",
+            "dark": "mods/d2-studio/icons/security/scan-face-dark.svg"
+          }
+        },
+        {
+          "id": "brick-wall",
+          "name": "Firewall",
+          "file": "mods/d2-studio/icons/security/brick-wall.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "firewall",
+            "filter",
+            "network",
+            "boundary"
+          ],
+          "sha256": "0dbab6f07bae7b97348abfcf006a638c8d5fefd6fc607e686643beb85ff258d4",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/brick-wall-light.svg",
+            "dark": "mods/d2-studio/icons/security/brick-wall-dark.svg"
+          }
+        },
+        {
+          "id": "eye",
+          "name": "Monitoring",
+          "file": "mods/d2-studio/icons/security/eye.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "monitoring",
+            "detection",
+            "visibility"
+          ],
+          "sha256": "2a60413f591d6041321fed8ceea595f83e857fd75f3576986fb6f8eb564ba045",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/eye-light.svg",
+            "dark": "mods/d2-studio/icons/security/eye-dark.svg"
+          }
+        },
+        {
+          "id": "file-key",
+          "name": "Sensitive File",
+          "file": "mods/d2-studio/icons/security/file-key.svg",
+          "category": "Data",
+          "tags": [
+            "lucide",
+            "security",
+            "sensitive",
+            "document",
+            "secret",
+            "credential",
+            "Sensitive Document"
+          ],
+          "sha256": "936faa36822d2e37aa93e7642f5915b7f55aacfc4122cd6710fdb417828dc16d",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/file-key-light.svg",
+            "dark": "mods/d2-studio/icons/security/file-key-dark.svg"
+          }
+        },
+        {
+          "id": "database",
+          "name": "Database",
+          "file": "mods/d2-studio/icons/security/database.svg",
+          "category": "Data",
+          "tags": [
+            "lucide",
+            "security",
+            "database",
+            "datastore",
+            "storage"
+          ],
+          "sha256": "ab6af75d229de898e7448cedacb2873c68b34102bfc72337bfe992936c8a0873",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/database-light.svg",
+            "dark": "mods/d2-studio/icons/security/database-dark.svg"
+          }
+        },
+        {
+          "id": "hard-drive",
+          "name": "Disk",
+          "file": "mods/d2-studio/icons/security/hard-drive.svg",
+          "category": "Data",
+          "tags": [
+            "lucide",
+            "security",
+            "disk",
+            "volume",
+            "storage"
+          ],
+          "sha256": "d0c125460cdb517b7bbf7289f2cdac8c5d6ec2452b8387da7bcec5a7e50d3c9f",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/hard-drive-light.svg",
+            "dark": "mods/d2-studio/icons/security/hard-drive-dark.svg"
+          }
+        },
+        {
+          "id": "server",
+          "name": "Server",
+          "file": "mods/d2-studio/icons/security/server.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "server",
+            "host",
+            "backend"
+          ],
+          "sha256": "7e18b6989283e0dc7c8687829d5a162fbe97e2ab9cc4abbfbd073b35b238d70b",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/server-light.svg",
+            "dark": "mods/d2-studio/icons/security/server-dark.svg"
+          }
+        },
+        {
+          "id": "laptop",
+          "name": "Workstation",
+          "file": "mods/d2-studio/icons/security/laptop.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "laptop",
+            "workstation",
+            "endpoint",
+            "client"
+          ],
+          "sha256": "f47f07af85e28d776ae83fa6c09faebb2e75667d6a88df042d72b2322938469d",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/laptop-light.svg",
+            "dark": "mods/d2-studio/icons/security/laptop-dark.svg"
+          }
+        },
+        {
+          "id": "smartphone",
+          "name": "Mobile Device",
+          "file": "mods/d2-studio/icons/security/smartphone.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "mobile",
+            "phone",
+            "device"
+          ],
+          "sha256": "4b7b5b238e744f89e10c3d9d95d0be473ff1c95703a4201f4758de02962088f8",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/smartphone-light.svg",
+            "dark": "mods/d2-studio/icons/security/smartphone-dark.svg"
+          }
+        },
+        {
+          "id": "cloud",
+          "name": "Cloud",
+          "file": "mods/d2-studio/icons/security/cloud.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "cloud",
+            "external",
+            "saas"
+          ],
+          "sha256": "f9b699b852d23c219e6051264544183620245b9df2ef81d5d79e0d92d45d81bd",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/cloud-light.svg",
+            "dark": "mods/d2-studio/icons/security/cloud-dark.svg"
+          }
+        },
+        {
+          "id": "network",
+          "name": "Network",
+          "file": "mods/d2-studio/icons/security/network.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "network",
+            "topology",
+            "connection"
+          ],
+          "sha256": "72da75451e1c185e3baff1c6decd9d1a1db6e52d08871cb9c647fa2dcd67d7b5",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/network-light.svg",
+            "dark": "mods/d2-studio/icons/security/network-dark.svg"
+          }
+        },
+        {
+          "id": "globe",
+          "name": "Internet",
+          "file": "mods/d2-studio/icons/security/globe.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "internet",
+            "web",
+            "external"
+          ],
+          "sha256": "cf5878f17f97f4578bfe79d97a1fb347c2ab256923cc570b7905c0538c5b1c5b",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/globe-light.svg",
+            "dark": "mods/d2-studio/icons/security/globe-dark.svg"
+          }
+        },
+        {
+          "id": "container",
+          "name": "Container",
+          "file": "mods/d2-studio/icons/security/container.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "container",
+            "oci",
+            "runtime"
+          ],
+          "sha256": "20396894bb1e80203e43e188ff6614a794adf63899ceaf052f44a83550693479",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/container-light.svg",
+            "dark": "mods/d2-studio/icons/security/container-dark.svg"
+          }
+        },
+        {
+          "id": "waypoints",
+          "name": "API Endpoint",
+          "file": "mods/d2-studio/icons/security/waypoints.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "api",
+            "endpoint",
+            "integration"
+          ],
+          "sha256": "a24f2a3729430cf062a7d0e339fe91d12efe6107056092841c7c8e71977bc1c0",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/waypoints-light.svg",
+            "dark": "mods/d2-studio/icons/security/waypoints-dark.svg"
+          }
+        },
+        {
+          "id": "file-check",
+          "name": "Audit Evidence",
+          "file": "mods/d2-studio/icons/security/file-check.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "audit",
+            "compliance",
+            "evidence",
+            "report"
+          ],
+          "sha256": "8352324f2f47f6e7cc864c7efa2bc6f28161179fdd31f75ab2ccd13d461bd7d1",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/file-check-light.svg",
+            "dark": "mods/d2-studio/icons/security/file-check-dark.svg"
+          }
+        },
+        {
+          "id": "bug",
+          "name": "Vulnerability",
+          "file": "mods/d2-studio/icons/security/bug.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "bug",
+            "vulnerability",
+            "cve",
+            "weakness"
+          ],
+          "sha256": "209e0e65dd366c7688184fc9242186c236491b40476ff1cc52931ebbaadaef4b",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/bug-light.svg",
+            "dark": "mods/d2-studio/icons/security/bug-dark.svg"
+          }
+        },
+        {
+          "id": "siren",
+          "name": "Incident Response",
+          "file": "mods/d2-studio/icons/security/siren.svg",
+          "category": "Security Controls",
+          "tags": [
+            "lucide",
+            "security",
+            "incident",
+            "response",
+            "alarm"
+          ],
+          "sha256": "6383586c5e124c2bea96e09fce11476135b530fd3ee4f0b3d183a477e40fb9c5",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/siren-light.svg",
+            "dark": "mods/d2-studio/icons/security/siren-dark.svg"
+          }
+        },
+        {
+          "id": "terminal",
+          "name": "Command Shell",
+          "file": "mods/d2-studio/icons/security/terminal.svg",
+          "category": "Infrastructure",
+          "tags": [
+            "lucide",
+            "security",
+            "terminal",
+            "shell",
+            "command",
+            "cli"
+          ],
+          "sha256": "8189fa49afd93b2958125125df8ea8e0c1eab61427f99720f7290fc848b46936",
+          "variants": {
+            "light": "mods/d2-studio/icons/security/terminal-light.svg",
+            "dark": "mods/d2-studio/icons/security/terminal-dark.svg"
+          }
+        }
+      ]
+    }
+  ]
+}

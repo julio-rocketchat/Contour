@@ -1,0 +1,5 @@
+Kubernetes Icons Set
+Copyright the Kubernetes Authors.
+Source: https://github.com/kubernetes/community/tree/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons
+The upstream icons README licenses the icons under Apache-2.0 OR CC-BY-4.0. This distribution chooses Apache-2.0; the complete license is included as LICENSE.txt.
+The Kubernetes logo is a registered trademark of The Linux Foundation. Trademark usage is subject to https://www.linuxfoundation.org/legal/trademark-usage . Resource SVGs are unchanged upstream originals.

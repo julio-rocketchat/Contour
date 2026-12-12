@@ -1,0 +1,975 @@
+import { pen } from "./themes.js";
+import { extraOutline } from "./shapes.js";
+import { div, image, PathBuilder } from "gpui-kit";
+import { layoutText, nodeIconBox, nodeTextBox, textStyle } from "./text.js";
+
+const EPS = 1e-8;
+const KAPPA = 0.5522847498307936;
+const NORMAL = {
+  top: { x: 0, y: -1 }, right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 },
+};
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export function screenPoint(world, camera) {
+  return { x: world.x * camera.zoom + camera.x, y: world.y * camera.zoom + camera.y };
+}
+
+export function worldPoint(screen, camera) {
+  return { x: (screen.x - camera.x) / camera.zoom, y: (screen.y - camera.y) / camera.zoom };
+}
+
+export function fitCamera(nodes, size) {
+  if (!nodes.length) return { x: size.width / 2, y: size.height / 2, zoom: 1 };
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const node of nodes) {
+    left = Math.min(left, node.x); top = Math.min(top, node.y);
+    right = Math.max(right, node.x + (node.anchor === true ? 0 : node.width));
+    bottom = Math.max(bottom, node.y + (node.anchor === true ? 0 : node.height));
+    if (node.shape === "image" && node.label) {
+      const caption = nodeTextBox(node);
+      bottom = Math.max(bottom, caption.y + caption.height);
+    }
+  }
+  const padding = Math.min(96, Math.min(size.width, size.height) * 0.16);
+  const zoom = Math.min(1.5,
+    Math.max(1, size.width - padding * 2) / Math.max(1, right - left),
+    Math.max(1, size.height - padding * 2) / Math.max(1, bottom - top));
+  return { x: size.width / 2 - (left + right) * zoom / 2,
+    y: size.height / 2 - (top + bottom) * zoom / 2, zoom };
+}
+
+// Keep the world point under the cursor stationary while zooming.
+export function zoomCamera(camera, screen, factor) {
+  const world = worldPoint(screen, camera);
+  const zoom = clamp(camera.zoom * factor, 0.05, 5);
+  return { x: screen.x - world.x * zoom, y: screen.y - world.y * zoom, zoom };
+}
+
+function bounds(node) {
+  if (node.anchor === true) return { x: node.x, y: node.y, width: 0, height: 0 };
+  if (node.shape !== "circle") return { x: node.x, y: node.y, width: node.width, height: node.height };
+  const diameter = Math.min(node.width, node.height);
+  return { x: node.x + (node.width - diameter) / 2, y: node.y + (node.height - diameter) / 2,
+    width: diameter, height: diameter };
+}
+
+function contains(node, point) {
+  if (node.anchor === true) return false;
+  const b = bounds(node);
+  if (point.x < b.x - EPS || point.x > b.x + b.width + EPS ||
+      point.y < b.y - EPS || point.y > b.y + b.height + EPS) return false;
+  if (node.container) return point.y < b.y+40 || point.x < b.x+8 || point.x > b.x+b.width-8 || point.y > b.y+b.height-8;
+  const u = (point.x - b.x) / b.width, v = (point.y - b.y) / b.height;
+  switch (node.shape) {
+    case "circle": case "oval":
+      return (2 * u - 1) ** 2 + (2 * v - 1) ** 2 <= 1 + EPS;
+    case "diamond":
+      return Math.abs(2 * u - 1) + Math.abs(2 * v - 1) <= 1 + EPS;
+    case "hexagon":
+      return u >= 0.24 * Math.abs(2 * v - 1) - EPS &&
+        u <= 1 - 0.24 * Math.abs(2 * v - 1) + EPS;
+    case "parallelogram":
+      return u >= 0.18 * (1 - v) - EPS && u <= 1 - 0.18 * v + EPS;
+    case "cylinder": {
+      const ry = cylinderRadius(b.width, b.height), y = point.y - b.y;
+      if (y >= ry && y <= b.height - ry) return true;
+      const cy = y < ry ? ry : b.height - ry;
+      return (2 * u - 1) ** 2 + ((y - cy) / ry) ** 2 <= 1 + EPS;
+    }
+    default: return true;
+  }
+}
+
+// Last node/edge is visually on top. Return the model object, or null.
+export function hitNode(nodes, point) {
+  for (let i = nodes.length - 1; i >= 0; i--) if (contains(nodes[i], point)) return nodes[i];
+  return null;
+}
+
+export function ports(node) {
+  const b = bounds(node), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const inset = node.shape === "parallelogram" ? b.width * 0.09 : 0;
+  return [
+    { side: "top", x: cx, y: b.y },
+    { side: "right", x: b.x + b.width - inset, y: cy },
+    { side: "bottom", x: cx, y: b.y + b.height },
+    { side: "left", x: b.x + inset, y: cy },
+  ];
+}
+
+function nearestSide(node, point, fallback) {
+  const b = bounds(node);
+  const dx = (point.x - b.x - b.width / 2) / Math.max(b.width, EPS);
+  const dy = (point.y - b.y - b.height / 2) / Math.max(b.height, EPS);
+  if (Math.abs(dx) + Math.abs(dy) < EPS) return fallback;
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "bottom" : "top");
+}
+
+function center(node) {
+  if (node.anchor === true) return { x: node.x, y: node.y };
+  return { x: node.x + node.width / 2, y: node.y + node.height / 2 };
+}
+
+function expanded(b, padding) {
+  return { x: b.x - padding, y: b.y - padding, width: b.width + 2 * padding, height: b.height + 2 * padding };
+}
+
+function stub(node, port, clearance) {
+  if (node.anchor === true) return { x: node.x, y: node.y };
+  const b = bounds(node);
+  switch (port.side) {
+    case "top": return { x: port.x, y: b.y - clearance };
+    case "right": return { x: b.x + b.width + clearance, y: port.y };
+    case "bottom": return { x: port.x, y: b.y + b.height + clearance };
+    default: return { x: b.x - clearance, y: port.y };
+  }
+}
+
+function axis(side) { return side === "left" || side === "right" ? 0 : 1; }
+
+function segmentClear(a, b, obstacles) {
+  for (const box of obstacles) {
+    if (Math.abs(a.y - b.y) < EPS) {
+      if (a.y > box.y + EPS && a.y < box.y + box.height - EPS &&
+          Math.max(Math.min(a.x, b.x), box.x) < Math.min(Math.max(a.x, b.x), box.x + box.width) - EPS) return false;
+    } else if (a.x > box.x + EPS && a.x < box.x + box.width - EPS &&
+        Math.max(Math.min(a.y, b.y), box.y) < Math.min(Math.max(a.y, b.y), box.y + box.height) - EPS) return false;
+  }
+  return true;
+}
+
+function simplify(points) {
+  const result = [];
+  for (const point of points) {
+    const b = result[result.length - 1];
+    if (b && Math.abs(point.x - b.x) + Math.abs(point.y - b.y) < EPS) continue;
+    const a = result[result.length - 2];
+    if (a && Math.abs((b.x - a.x) * (point.y - b.y) - (b.y - a.y) * (point.x - b.x)) < EPS &&
+        (b.x - a.x) * (point.x - b.x) + (b.y - a.y) * (point.y - b.y) >= 0) result.pop();
+    result.push(point);
+  }
+  return result;
+}
+
+// Orthogonal visibility grid around the node obstacles. A* tracks arrival
+// axis so fewer bends win over equally short alternatives.
+import {labelLeg} from "./connectors.js";
+function elbowRoute(start, end, obstacles, startSide, endSide = null, branch = null) {
+  if (start.x === end.x && start.y === end.y) return [start, end];
+  const candidates = [
+    simplify([start, { x: end.x, y: start.y }, end]),
+    simplify([start, { x: start.x, y: end.y }, end]),
+  ];
+  // Split near the common endpoint, not near the separate arrow tips.
+  if ((branch==="out" && axis(startSide)===0) || (branch==="in" && axis(endSide)===1)) candidates.reverse();
+  for (const candidate of candidates) {
+    if (candidate.length < 2) continue;
+    const first = candidate[1], last = candidate[candidate.length - 2];
+    const sn = startSide === null ? null : NORMAL[startSide], en = endSide === null ? null : NORMAL[endSide];
+    if (sn && (first.x - start.x) * sn.x + (first.y - start.y) * sn.y < -EPS) continue;
+    if (en && (end.x - last.x) * en.x + (end.y - last.y) * en.y > EPS) continue;
+    if (candidate.slice(1).every((point, index) => segmentClear(candidate[index], point, obstacles))) return candidate;
+  }
+  const startAxis = startSide === null ? null : axis(startSide), endAxis = endSide === null ? null : axis(endSide);
+  const xs = [start.x, end.x], ys = [start.y, end.y];
+    // Distant coordinates should not expand the visibility grid quadratically.
+  for (const b of obstacles) {
+    if (obstacles.length>24 && (b.x>Math.max(start.x,end.x)+128 || b.y>Math.max(start.y,end.y)+128 ||
+        b.x+b.width<Math.min(start.x,end.x)-128 || b.y+b.height<Math.min(start.y,end.y)-128)) continue;
+    xs.push(b.x, b.x + b.width); ys.push(b.y, b.y + b.height);
+  }
+  const unique = values => [...new Set(values)].sort((a, b) => a - b);
+  const xx = unique(xs), yy = unique(ys), width = xx.length;
+  const first = yy.indexOf(start.y) * width + xx.indexOf(start.x);
+  const last = yy.indexOf(end.y) * width + xx.indexOf(end.x);
+  const count = width * yy.length * 2;
+  if (count>131072) return candidates[0];
+  const costs = new Float64Array(count).fill(Infinity);
+  const previous = new Int32Array(count).fill(-1), visited = new Uint8Array(count);
+  if (startAxis === null) {
+    costs[first * 2] = 0;
+    costs[first * 2 + 1] = 0;
+  } else costs[first * 2 + startAxis] = 0;
+  let finish = -1;
+  const heap=[];
+  const before=(a,b)=>a.score<b.score || a.score===b.score && a.state<b.state;
+  function push(state) {
+    const vertex=state>>1;
+    const entry={state,score:costs[state]+Math.abs(xx[vertex%width]-end.x)+Math.abs(yy[Math.floor(vertex/width)]-end.y)};
+    let i=heap.length;
+    while(i>0) {
+      const parent=(i-1)>>1;
+      if (!before(entry,heap[parent])) break;
+      heap[i]=heap[parent];i=parent;
+    }
+    heap[i]=entry;
+  }
+  for (const state of [first*2,first*2+1]) if (costs[state]===0) push(state);
+  while (heap.length) {
+    const current=heap[0].state, lastEntry=heap.pop();
+    if (heap.length) {
+      let i=0;
+      while(2*i+1<heap.length) {
+        let next=2*i+1;
+        if (next+1<heap.length && before(heap[next+1],heap[next])) next++;
+        if (!before(heap[next],lastEntry)) break;
+        heap[i]=heap[next];i=next;
+      }
+      heap[i]=lastEntry;
+    }
+    if (visited[current]) continue;
+    const vertex = current >> 1;
+    if (vertex === last) { finish = current; break; }
+    visited[current] = 1;
+    const ix = vertex % width, iy = Math.floor(vertex / width);
+    const from = { x: xx[ix], y: yy[iy] };
+    for (let direction = 0; direction < 4; direction++) {
+      const nx = ix + (direction === 0 ? 1 : direction === 2 ? -1 : 0);
+      const ny = iy + (direction === 1 ? 1 : direction === 3 ? -1 : 0);
+      if (nx < 0 || nx >= width || ny < 0 || ny >= yy.length) continue;
+      const to = { x: xx[nx], y: yy[ny] };
+      if (!segmentClear(from, to, obstacles)) continue;
+      const nextVertex = ny * width + nx, nextAxis = direction % 2, next = nextVertex * 2 + nextAxis;
+      const stepX = to.x - from.x, stepY = to.y - from.y;
+      const startNormal = startSide === null ? null : NORMAL[startSide], endNormal = endSide === null ? null : NORMAL[endSide];
+      if (vertex === first && startNormal && stepX * startNormal.x + stepY * startNormal.y < -EPS) continue;
+      if (nextVertex === last && endNormal && stepX * endNormal.x + stepY * endNormal.y > EPS) continue;
+      const cost = costs[current] + Math.abs(to.x - from.x) + Math.abs(to.y - from.y) +
+        (nextAxis === current % 2 ? 0 : 16) + (nextVertex === last && endAxis !== null && nextAxis !== endAxis ? 16 : 0);
+      if (cost < costs[next]) { costs[next] = cost; previous[next] = current; push(next); }
+    }
+  }
+  // Overlapping nodes can contain each other's attachment points: no obstacle-
+  // free route exists then. Still produce a finite, deterministic elbow.
+  if (finish < 0) return [start, { x: end.x, y: start.y }, end];
+  const points = [];
+  for (let state = finish; state >= 0; state = previous[state]) {
+    const vertex = state >> 1;
+    points.push({ x: xx[vertex % width], y: yy[Math.floor(vertex / width)] });
+  }
+  return points.reverse();
+}
+
+const routeMemo = new WeakMap();
+// Interactive scenes share one revision per geometry edit. Standalone callers
+// can still mutate ordinary node arrays; those retain snapshot comparisons.
+const revisions = new WeakMap();
+export function invalidateRoutes(nodes) { revisions.set(nodes,{}); }
+
+function sameNodeGeometry(a, b) {
+  return a.id === b.id && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height &&
+    a.shape === b.shape && a.anchor === b.anchor;
+}
+
+function sameGeometry(snapshot, nodes) {
+  if (snapshot.length !== nodes.length) return false;
+  for (let i = 0; i < nodes.length; i++) {
+    if (!sameNodeGeometry(snapshot[i], nodes[i])) return false;
+  }
+  return true;
+}
+
+function routing(edge) {
+  return edge.routing === "straight" || edge.routing === "curved" ? edge.routing : "adaptive";
+}
+
+function nodeSnapshot(node) {
+  return { id: node.id, x: node.x, y: node.y, width: node.width, height: node.height,
+    shape: node.shape, anchor: node.anchor };
+}
+
+function portOn(node, side) {
+  return ports(node).find(port => port.side === side);
+}
+
+function mix(a, b, t) {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function splitCubic(curve, t) {
+  const a = mix(curve[0], curve[1], t), b = mix(curve[1], curve[2], t), c = mix(curve[2], curve[3], t);
+  const d = mix(a, b, t), e = mix(b, c, t), middle = mix(d, e, t);
+  return [[curve[0], a, d, middle], [middle, e, c, curve[3]]];
+}
+
+function cubicPoint(curve, t) {
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return { x: a * curve[0].x + b * curve[1].x + c * curve[2].x + d * curve[3].x,
+    y: a * curve[0].y + b * curve[1].y + c * curve[2].y + d * curve[3].y };
+}
+
+function cubicFlatness(curve) {
+  return Math.max(distanceToSegment(curve[1], curve[0], curve[3]), distanceToSegment(curve[2], curve[0], curve[3]));
+}
+
+function sampleCubic(curve, result, depth = 0) {
+  if (depth >= 16 || cubicFlatness(curve) <= 0.2) {
+    result.push(curve[3]);
+    return;
+  }
+  const [left, right] = splitCubic(curve, 0.5);
+  sampleCubic(left, result, depth + 1);
+  sampleCubic(right, result, depth + 1);
+}
+
+// Find the first exit from an endpoint shape, then retain the exact cubic
+// subcurve. Painting and arrow tangents therefore use the same clipped curve.
+function exitTime(curve, node, reverse) {
+  let inside = reverse ? 1 : 0;
+  for (let step = 1; step <= 128; step++) {
+    let outside = reverse ? 1 - step / 128 : step / 128;
+    if (contains(node, cubicPoint(curve, outside))) { inside = outside; continue; }
+    for (let i = 0; i < 32; i++) {
+      const middle = (inside + outside) / 2;
+      if (contains(node, cubicPoint(curve, middle))) inside = middle;
+      else outside = middle;
+    }
+    return outside;
+  }
+  return reverse ? 1 : 0;
+}
+
+function curvedGeometry(edge, source, target) {
+  const a = center(source), b = center(target);
+  const coincident = Math.hypot(b.x - a.x, b.y - a.y) < EPS;
+  const sourcePort = source.anchor !== true && (edge.sourcePort || (coincident ? "right" : null));
+  const targetPort = target.anchor !== true && (edge.targetPort || (coincident ? "top" : null));
+  const from = sourcePort ? portOn(source, sourcePort) : a;
+  const to = targetPort ? portOn(target, targetPort) : b;
+  const dx = to.x - from.x, dy = to.y - from.y, distance = Math.hypot(dx, dy);
+  const normal = distance > EPS ? { x: -dy / distance, y: dx / distance } :
+    NORMAL[sourcePort || "right"];
+  const lever = coincident ? Math.max(source.anchor === true ? 0 : Math.max(source.width, source.height),
+    target.anchor === true ? 0 : Math.max(target.width, target.height), 40) : Math.max(24, distance / 3);
+  let c1 = sourcePort ?
+    { x: from.x + NORMAL[from.side].x * lever, y: from.y + NORMAL[from.side].y * lever } : mix(from, to, 1 / 3);
+  let c2 = targetPort ?
+    { x: to.x + NORMAL[to.side].x * lever, y: to.y + NORMAL[to.side].y * lever } : mix(from, to, 2 / 3);
+  if (distance < EPS && (sourcePort || targetPort)) {
+    // Two explicit identical ports still form a loop instead of a zero chord.
+    c1 = { x: c1.x - normal.y * lever, y: c1.y + normal.x * lever };
+    c2 = { x: c2.x + normal.y * lever, y: c2.y - normal.x * lever };
+  }
+  const base = cubicPoint([from, c1, c2, to], 0.5);
+  const bend = Number.isFinite(edge.bend) ? edge.bend : 60, offset = 4 * bend / 3;
+  c1 = { x: c1.x + normal.x * offset, y: c1.y + normal.y * offset };
+  c2 = { x: c2.x + normal.x * offset, y: c2.y + normal.y * offset };
+  let curve = [from, c1, c2, to];
+  const start = source.anchor === true || sourcePort ? 0 : exitTime(curve, source, false);
+  const end = target.anchor === true || targetPort ? 1 : exitTime(curve, target, true);
+  if (start < end) {
+    if (end < 1) curve = splitCubic(curve, end)[0];
+    if (start > 0) curve = splitCubic(curve, start / end)[1];
+  }
+  const route = [curve[0]];
+  sampleCubic(curve, route);
+  return { route, curve, bendBase: base, bendNormal: normal,
+    handle: { x: base.x + normal.x * bend, y: base.y + normal.y * bend } };
+}
+
+function adaptiveContext(source, target, allNodes) {
+  // Endpoint previews may replace a node without replacing it in allNodes.
+  const nodes = allNodes.filter(node => !node.anchor && !node.container && node.id !== source.id && node.id !== target.id);
+  if (source.anchor !== true) nodes.push(source);
+  if (target.anchor !== true && target.id !== source.id) nodes.push(target);
+  let gap = Infinity;
+  // Only shapes need escape stubs; point endpoints do not affect clearance.
+  for (const endpoint of [source, target]) {
+    if (endpoint.anchor === true) continue;
+    const a = bounds(endpoint);
+    for (const node of nodes) {
+      if (node.id === endpoint.id) continue;
+      const b = bounds(node), separation = Math.max(b.x - a.x - a.width, a.x - b.x - b.width,
+        b.y - a.y - a.height, a.y - b.y - b.height);
+      if (separation > EPS) gap = Math.min(gap, separation);
+    }
+  }
+  const clearance = Math.min(24, gap / 3);
+  const obstacles = nodes.map(node => {
+    const b = bounds(node);
+    let padding = clearance / 3;
+    // Keep an otherwise free endpoint outside a shape's clearance envelope.
+    for (const endpoint of [source, target]) {
+      if (endpoint.anchor !== true) continue;
+      const separation = Math.max(b.x - endpoint.x, endpoint.x - b.x - b.width,
+        b.y - endpoint.y, endpoint.y - b.y - b.height);
+      if (separation >= 0) padding = Math.min(padding, separation / 2);
+    }
+    return expanded(b, padding);
+  });
+  return { clearance, obstacles };
+}
+
+function insideBox(point, box) {
+  return point.x > box.x + EPS && point.x < box.x + box.width - EPS &&
+    point.y > box.y + EPS && point.y < box.y + box.height - EPS;
+}
+
+// A waypoint inside a node has no obstacle-free solution. Snap it to the
+// nearest free grid point, including when several node bounds overlap.
+function freeWaypoint(point, obstacles) {
+  if (!obstacles.some(box => insideBox(point, box))) return { x: point.x, y: point.y };
+  const xs = [point.x], ys = [point.y];
+  for (const box of obstacles) {
+    xs.push(box.x, box.x + box.width); ys.push(box.y, box.y + box.height);
+  }
+  let best = null, distance = Infinity;
+  for (const x of xs) for (const y of ys) {
+    const candidate = { x, y }, squared = (x - point.x) ** 2 + (y - point.y) ** 2;
+    if (squared < distance && !obstacles.some(box => insideBox(candidate, box))) {
+      best = candidate; distance = squared;
+    }
+  }
+  return best;
+}
+
+function routeMidpoint(route) {
+  let length = 0;
+  for (let i = 1; i < route.length; i++) length += Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+  let remaining = length / 2;
+  for (let i = 1; i < route.length; i++) {
+    const segment = Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+    if (segment > EPS && remaining <= segment) return mix(route[i - 1], route[i], remaining / segment);
+    remaining -= segment;
+  }
+  return route[0];
+}
+
+function lanePort(node,side,edge) {
+  if (!side) return center(node);
+  const port=portOn(node,side);
+  if (!edge.lane || edge.via || node.container) return port;
+  const horizontal=side==="left" || side==="right";
+  const delta=edge.lane*Math.min(32,(horizontal?node.height:node.width)*.74/(edge.lanes-1));
+  const aim={x:port.x+(horizontal?0:delta),y:port.y+(horizontal?delta:0)};
+  return {...boundaryToward(node,aim),side};
+}
+
+function adaptiveGeometry(edge, source, target, allNodes) {
+  const sourceSide = source.anchor === true ? null : edge.sourcePort ?? nearestSide(source, center(target), "right");
+  const targetSide = target.anchor === true ? null : edge.targetPort ?? nearestSide(target, center(source), "top");
+  const from = lanePort(source,sourceSide,edge);
+  const to = lanePort(target,targetSide,edge);
+  const { clearance, obstacles } = adaptiveContext(source, target, allNodes);
+  const start = stub(source, from, clearance), end = stub(target, to, clearance);
+  const via = edge.via ? freeWaypoint(edge.via, obstacles) : null;
+  let middle;
+  if (via) {
+    middle = [...elbowRoute(start, via, obstacles, sourceSide),
+      ...elbowRoute(via, end, obstacles, null, targetSide)];
+  } else if (sourceSide !== null && Math.hypot(from.x - to.x, from.y - to.y) < EPS && sourceSide === targetSide) {
+    const normal = NORMAL[sourceSide], tangent = { x: -normal.y, y: normal.x };
+    const far = freeWaypoint({ x: start.x + normal.x * 28 + tangent.x * 40,
+      y: start.y + normal.y * 28 + tangent.y * 40 }, obstacles);
+    const corner = freeWaypoint({ x: start.x + normal.x * 28, y: start.y + normal.y * 28 }, obstacles);
+    middle = [...elbowRoute(start, corner, obstacles, sourceSide),
+      ...elbowRoute(corner, far, obstacles, null),
+      ...elbowRoute(far, end, obstacles, null, targetSide)];
+  } else middle = elbowRoute(start,end,obstacles,sourceSide,targetSide,edge.branch);
+  let route = simplify([from, ...middle, to]);
+  if (route.length < 2) route = [from, to];
+  else route[route.length - 1] = to;
+  return { route, curve: null, handle: via ?? routeMidpoint(route) };
+}
+
+function edgeGeometry(edge, source, target, allNodes) {
+  const mode = routing(edge), memo = routeMemo.get(edge);
+  const revision=revisions.get(allNodes);
+  if (edge.waypoints?.length) {
+    const a = center(source), b = center(target);
+    const midX = (a.x+b.x)/2, midY = (a.y+b.y)/2;
+    const points = edge.waypoints.map(p => ({x: p.x+midX, y: p.y+midY}));
+    return { route: [boundaryToward(source,points[0]), ...points, boundaryToward(target,points[points.length-1])], curve:null };
+  }
+  if (source.id === target.id && !source.anchor) {
+    const a = portOn(source,"right"), b = portOn(source,"top");
+    const corner = edge.via || {x:a.x+52,y:b.y-52};
+    return { route:[a,{x:corner.x,y:a.y},corner,{x:b.x,y:corner.y},b], curve:null, handle:corner };
+  }
+  if (memo && memo.source === source.id && memo.target === target.id &&
+      memo.sourcePort === edge.sourcePort && memo.targetPort === edge.targetPort &&
+      memo.routing === mode && memo.bend === edge.bend && memo.viaX === edge.via?.x && memo.viaY === edge.via?.y &&
+      sameNodeGeometry(memo.sourceGeometry, source) && sameNodeGeometry(memo.targetGeometry, target) &&
+      (mode !== "adaptive" || (revision ? memo.revision===revision : !!memo.nodes && sameGeometry(memo.nodes,allNodes)))) return memo;
+  let geometry;
+  if (mode === "curved") geometry = curvedGeometry(edge, source, target);
+  else if (mode === "straight") {
+    const a = center(source), b = center(target), coincident = Math.hypot(a.x - b.x, a.y - b.y) < EPS;
+    let from = edge.sourcePort ? portOn(source, edge.sourcePort) : null;
+    let to = edge.targetPort ? portOn(target, edge.targetPort) : null;
+    if (!from) from = coincident ? portOn(source, "right") : boundaryToward(source, to ?? b);
+    if (!to) to = coincident ? portOn(target, "left") : boundaryToward(target, from);
+    geometry = { route: [from, to], curve: null, handle: null };
+  } else geometry = adaptiveGeometry(edge, source, target, allNodes);
+  const result = { ...geometry, source: source.id, target: target.id,
+    sourcePort: edge.sourcePort, targetPort: edge.targetPort, routing: mode,
+    bend: edge.bend, viaX: edge.via?.x, viaY: edge.via?.y,
+    sourceGeometry: nodeSnapshot(source), targetGeometry: nodeSnapshot(target),
+    revision, nodes: mode === "adaptive" && !revision ? allNodes.map(nodeSnapshot) : null };
+  routeMemo.set(edge, result);
+  return result;
+}
+
+export function edgeRoute(edge, source, target, allNodes = [source, target]) {
+  return edgeGeometry(edge, source, target, allNodes).route;
+}
+
+export function edgeHandles(edge, source, target, allNodes = [source, target]) {
+  const geometry = edgeGeometry(edge, source, target, allNodes), route = geometry.route;
+  return { source: { x: route[0].x, y: route[0].y },
+    target: { x: route[route.length - 1].x, y: route[route.length - 1].y },
+    ...(edge.waypoints?.length && Object.fromEntries(edge.waypoints.map((_,i)=>["waypoint"+i,route[i+1]]))),
+    bend: geometry.handle ? { x: geometry.handle.x, y: geometry.handle.y } : null };
+}
+
+export function bendEdge(edge, source, target, point, allNodes = [source, target]) {
+  if (routing(edge) === "curved" && source.id!==target.id) {
+    const { bendBase, bendNormal } = edgeGeometry(edge, source, target, allNodes);
+    return { bend: (point.x - bendBase.x) * bendNormal.x + (point.y - bendBase.y) * bendNormal.y };
+  }
+  return { via: freeWaypoint(point, adaptiveContext(source, target, allNodes).obstacles) };
+}
+
+function hitCubic(curve, point, tolerance, depth = 0) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const p of curve) {
+    left = Math.min(left, p.x); top = Math.min(top, p.y);
+    right = Math.max(right, p.x); bottom = Math.max(bottom, p.y);
+  }
+  if (point.x < left - tolerance || point.x > right + tolerance ||
+      point.y < top - tolerance || point.y > bottom + tolerance) return false;
+  if (depth >= 20 || cubicFlatness(curve) <= Math.min(0.05, Math.max(0.0001, tolerance / 64))) {
+    return distanceToSegment(point, curve[0], curve[3]) <= tolerance;
+  }
+  const [a, b] = splitCubic(curve, 0.5);
+  return hitCubic(a, point, tolerance, depth + 1) || hitCubic(b, point, tolerance, depth + 1);
+}
+
+function distanceToSegment(point, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, squared = dx * dx + dy * dy;
+  const t = squared > 0 ? clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / squared, 0, 1) : 0;
+  return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
+}
+
+// Tolerance is in world units; use e.g. 7 / camera.zoom for a 7px target.
+export function hitEdge(edges, nodes, point, tolerance = 6, painted = null) {
+  const byId = painted ? null : new Map(nodes.map(node => [node.id, node]));
+  for (let i = edges.length - 1; i >= 0; i--) {
+    const edge = edges[i];
+    if (!edge.selected && edge.stroke && !visible(edge.stroke)) continue;
+    let geometry;
+    if (painted) geometry = painted.get(edge.id)?.geometry;
+    else {
+      const source = byId.get(edge.source), target = byId.get(edge.target);
+      if (!source || !target) continue;
+      geometry = edgeGeometry(edge, source, target, nodes);
+    }
+    if (!geometry) continue;
+    const reach = tolerance + (edge.width ?? 1.5) / 2;
+    if (geometry.curve) {
+      if (hitCubic(geometry.curve, point, reach)) return edge;
+    } else for (let j = 1; j < geometry.route.length; j++) {
+      if (distanceToSegment(point, geometry.route[j - 1], geometry.route[j]) <= reach) return edge;
+    }
+  }
+  return null;
+}
+
+function cylinderRadius(width, height) { return Math.min(height * 0.15, width * 0.12, 20); }
+
+function ellipse(builder, width, height) {
+  const x = width / 2, y = height / 2, kx = x * KAPPA, ky = y * KAPPA;
+  return builder.move_to(width, y)
+    .cubic_bezier_to(x, height, width, y + ky, x + kx, height)
+    .cubic_bezier_to(0, y, x - kx, height, 0, y + ky)
+    .cubic_bezier_to(x, 0, 0, y - ky, x - kx, 0)
+    .cubic_bezier_to(width, y, x + kx, 0, width, y - ky).close();
+}
+
+function outline(builder, shape, width, height, cylinderRy, radius) {
+  const extra = extraOutline(builder, shape, width, height, radius);
+  if (extra) return extra;
+  let points;
+  switch (shape) {
+    case "circle": case "oval": return ellipse(builder, width, height).build();
+    case "diamond": points = [[width / 2, 0], [width, height / 2], [width / 2, height], [0, height / 2]]; break;
+    case "hexagon": points = [[width * 0.24, 0], [width * 0.76, 0], [width, height / 2],
+      [width * 0.76, height], [width * 0.24, height], [0, height / 2]]; break;
+    case "parallelogram": points = [[width * 0.18, 0], [width, 0], [width * 0.82, height], [0, height]]; break;
+    case "cylinder": {
+      const ry = cylinderRy, kx = width * KAPPA / 2, ky = ry * KAPPA;
+      return builder.move_to(0, ry)
+        .cubic_bezier_to(width / 2, 0, 0, ry - ky, width / 2 - kx, 0)
+        .cubic_bezier_to(width, ry, width / 2 + kx, 0, width, ry - ky)
+        .line_to(width, height - ry)
+        .cubic_bezier_to(width / 2, height, width, height - ry + ky, width / 2 + kx, height)
+        .cubic_bezier_to(0, height - ry, width / 2 - kx, height, 0, height - ry + ky).close().build();
+    }
+    default: points = [[0, 0], [width, 0], [width, height], [0, height]];
+  }
+  return builder.add_polygon(points, true).build();
+}
+
+function visible(color) { return color !== "none" && color !== "transparent"; }
+
+// The scene is in world coordinates. Commands use SVG order: C c1x c1y c2x
+// c2y x y. Native painting and all export formats consume these same commands.
+function commandBuilder(x = 0, y = 0) {
+  const commands = [];
+  return {
+    move_to(px, py) { commands.push(["M", px + x, py + y]); return this; },
+    line_to(px, py) { commands.push(["L", px + x, py + y]); return this; },
+    cubic_bezier_to(px, py, ax, ay, bx, by) {
+      commands.push(["C", ax + x, ay + y, bx + x, by + y, px + x, py + y]); return this;
+    },
+    close() { commands.push(["Z"]); return this; },
+    add_polygon(points, closed) {
+      points.forEach(([px, py], index) => index ? this.line_to(px, py) : this.move_to(px, py));
+      if (closed) this.close();
+      return this;
+    },
+    build() { return commands; },
+  };
+}
+
+function pathPrimitive(commands, fill = null, stroke = null, width = 0, dash = null) {
+  return { type: "path", commands, fill, stroke, width, dash };
+}
+
+function textPrimitive(item, box, kind, color) {
+  const layout = layoutText(item, box, kind);
+  return { type: "text", ...layout, color: layout.fontColor ?? color };
+}
+function imagePrimitives(node, box, colors) {
+  const result = [], asset = node.imageState?.asset;
+  const commands = outline(commandBuilder(box.x, box.y), "rectangle", box.width, box.height), standalone = node.shape === "image";
+  if (standalone && node.fill != null && visible(node.fill)) result.push(pathPrimitive(commands, node.fill));
+  if (asset) {
+    const scale = Math.min(box.width / asset.width, box.height / asset.height);
+    const width = asset.width * scale, height = asset.height * scale;
+    result.push({ type: "image", opacity:node.opacity, box: { x: box.x + (box.width - width) / 2,
+      y: box.y + (box.height - height) / 2, width, height }, path: asset.displayPath ?? asset.path, filePath: asset.filePath, mime: asset.mime ?? "image/png" });
+  } else {
+    result.push(pathPrimitive(commands, null, colors.muted, 1.4, [6, 4]));
+    const label = node.imageState?.loading ? "Loading image…" :
+      `Image unavailable${node.imageState?.error ? `\n${node.imageState.error}` : ""}`;
+    result.push(textPrimitive({ label, fontSize: 11, verticalAlign: "top" },
+      { x: box.x + 8, y: box.y + 8, width: Math.max(1, box.width - 16), height: Math.max(1, box.height - 16) },
+      "node", colors.muted));
+  }
+  if (standalone && node.stroke != null && visible(node.stroke)) result.push(pathPrimitive(commands, null, node.stroke, 1.4));
+  return result;
+}
+
+function shapePrimitives(node, colors, ignoreEditing = false) {
+  if (node.anchor === true) return [];
+  const b = bounds(node), result = [];
+  const fill = node.fill ?? colors.node, stroke = node.stroke ?? colors.stroke;
+  if (node.shape === "image") result.push(...imagePrimitives(node, b, colors));
+  else if (node.shape !== "text") {
+    const ry = cylinderRadius(b.width, b.height);
+    const commands = outline(commandBuilder(b.x, b.y), node.shape, b.width, b.height, ry, node.borderRadius);
+    if (node.shadow) result.push(pathPrimitive(outline(commandBuilder(b.x + 4, b.y + 5), node.shape, b.width, b.height, ry, node.borderRadius), "#00000040"));
+    if (visible(fill)) result.push(pathPrimitive(commands, fill));
+    if (visible(stroke) && node.strokeWidth !== 0) {
+      const dash=node.dashed?[6,4]:null;
+      if (node.sketch) for (let i=0;i<2;i++) result.push(pathPrimitive(pen(commands,i),null,stroke,(node.strokeWidth??1)*.58,dash));
+      else result.push(pathPrimitive(commands,null,stroke,node.strokeWidth??1,dash));
+      if (node.shape === "cylinder") {
+        const seam = commandBuilder(b.x, b.y).move_to(0, ry)
+          .cubic_bezier_to(b.width / 2, 2 * ry, 0, ry + ry * KAPPA,
+            b.width / 2 - b.width * KAPPA / 2, 2 * ry)
+          .cubic_bezier_to(b.width, ry, b.width / 2 + b.width * KAPPA / 2,
+            2 * ry, b.width, ry + ry * KAPPA).build();
+        result.push(pathPrimitive(seam,null,stroke,node.strokeWidth ?? 1,node.dashed?[6,4]:null));
+      }
+    }
+  }
+  if (node.icon && node.shape !== "image") result.push(...imagePrimitives(node, nodeIconBox(node), colors));
+  if ((node.shape !== "image" || node.label) && (ignoreEditing || !node.editing)) {
+    if (node.blockLanguage) {
+      const md = ["md","markdown"].includes(node.blockLanguage);
+      const label = md ? node.label.replace(/^#{1,6}\s+/gm,"").replace(/\*\*(.+?)\*\*/g,"$1").replace(/^[-*] /gm,"• ") : node.label;
+      const item = {...node,label,textAlign:node.textAlign ?? "left",verticalAlign:node.verticalAlign ?? "top",fontFamily:md ? node.fontFamily : "mono"};
+      result.push(textPrimitive(item,nodeTextBox(node),"node",colors.fg));
+    } else result.push(textPrimitive(node, nodeTextBox(node), "node", colors.fg));
+  }
+  return result;
+}
+
+function labelBox(edge, route, curved) {
+  const leg=curved?1:labelLeg(route,edge.branch);
+  let a=route[leg-1],b=route[leg]??a;
+  if (curved) {
+    const midpoint = routeMidpoint(route);
+    let nearest = Infinity;
+    for (let i = 1; i < route.length; i++) {
+      const distance = distanceToSegment(midpoint, route[i - 1], route[i]);
+      if (distance < nearest) { nearest = distance; a = route[i - 1]; b = route[i]; }
+    }
+    const dx = b.x - a.x, dy = b.y - a.y;
+    a = { x: midpoint.x - dx / 2, y: midpoint.y - dy / 2 };
+    b = { x: midpoint.x + dx / 2, y: midpoint.y + dy / 2 };
+  }
+  const style = textStyle(edge, "edge"), lines = String(edge.label ?? "").split("\n");
+  let longest = 0;
+  for (const line of lines) longest = Math.max(longest, Array.from(line).length);
+  const width = Math.min(240, Math.max(36, longest * style.fontSize * 0.61 + 14));
+  const content = layoutText(edge, { x: 0, y: 0, width: width - 14, height: 0 }, "edge");
+  const height = Math.max(style.lineHeight, content.height) + 8;
+  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+  const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  // Store displacement in world units so the label follows the routed arrow.
+  return { x: (horizontal ? x - width / 2 : x + 8) + (edge.labelOffset?.x ?? 0),
+    y: (horizontal ? y - height - 7 : y - height / 2) + (edge.labelOffset?.y ?? 0), width, height };
+}
+
+export function edgeLabelBox(edge, source, target, allNodes = [source, target]) {
+  const geometry = edgeGeometry(edge, source, target, allNodes);
+  return labelBox(edge, geometry.route, !!geometry.curve);
+}
+
+// Cut the route instead of painting a background that breaks transparent export.
+import { roundedRoute } from "./connectors.js";
+function routeCommands(route, curve, box, width, radius) {
+  const padding = width / 2, left = box ? box.x-padding : Infinity, right = box ? box.x+box.width+padding : Infinity;
+  const top = box ? box.y-padding : Infinity, bottom = box ? box.y+box.height+padding : Infinity;
+  const builder = commandBuilder();
+  let drawing = false;
+  function start(point) {
+    if (!drawing) builder.move_to(point.x, point.y);
+    drawing = true;
+  }
+  function line(a, b) {
+    if (!box) {start(a);builder.line_to(b.x,b.y);return;}
+    let enter = 0, exit = 1;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    for (const [p, q] of [[-dx, a.x - left], [dx, right - a.x], [-dy, a.y - top], [dy, bottom - a.y]]) {
+      if (p === 0) { if (q < 0) { start(a); builder.line_to(b.x, b.y); return; } }
+      else if (p < 0) enter = Math.max(enter, q / p);
+      else exit = Math.min(exit, q / p);
+    }
+    if (enter > exit) { start(a); builder.line_to(b.x, b.y); return; }
+    if (enter > 0) {
+      const end = mix(a, b, enter);
+      start(a); builder.line_to(end.x, end.y);
+    }
+    drawing = false;
+    if (exit < 1) {
+      const begin = mix(a, b, exit);
+      start(begin); builder.line_to(b.x, b.y);
+    }
+  }
+  function cubic(points, depth = 0) {
+    const xs = points.map(point => point.x), ys = points.map(point => point.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    if (maxX < left || minX > right || maxY < top || minY > bottom) {
+      start(points[0]);
+      builder.cubic_bezier_to(points[3].x, points[3].y, points[1].x, points[1].y, points[2].x, points[2].y);
+    } else if (depth >= 16 || (minX >= left && maxX <= right && minY >= top && maxY <= bottom)) {
+      drawing = false;
+    } else {
+      const [a, b] = splitCubic(points, 0.5);
+      cubic(a, depth + 1); cubic(b, depth + 1);
+    }
+  }
+  if (curve) cubic(curve);
+  else roundedRoute(route,radius,line,cubic);
+  return builder.build();
+}
+
+function routePrimitives(route, colors, draft, edge = {}, curve = null, ignoreSelection = false) {
+  if (route.length < 2) return [];
+  const result = [], color = draft || (!ignoreSelection && edge.selected) ? colors.accent : edge.stroke ?? colors.stroke;
+  const box = edge.label && (ignoreSelection || !edge.editing) ? labelBox(edge, route, !!curve) : null;
+  const degenerate = !curve && route.every(point => Math.hypot(point.x - route[0].x, point.y - route[0].y) < EPS);
+  if (visible(color) && !degenerate) {
+    const width = edge.width ?? (draft ? 1.7 : 1.5);
+    const commands=routeCommands(route,curve,box,width,edge.cornerRadius ?? 10);
+    if (commands.length) result.push(pathPrimitive(commands, null, color, width,
+      draft || edge.dash ? [6, 4] : null));
+    const head = (tip, previous, type) => {
+      const length = Math.hypot(tip.x-previous.x,tip.y-previous.y);
+      if (length < EPS) return;
+      const ux = (tip.x-previous.x)/length, uy = (tip.y-previous.y)/length;
+      const scale=(edge.headSize ?? 10)/10 * Math.min(1.45,Math.max(.85,Math.sqrt(width/1.5)));
+      const p = (d,n) => [tip.x+scale*(-d*ux+n*uy),tip.y+scale*(-d*uy-n*ux)];
+      if (type === "circle") {
+        const [x,y] = p(5,0);
+        result.push(pathPrimitive(ellipse(commandBuilder(x-5*scale,y-5*scale),10*scale,10*scale).build(),color));
+      } else {
+        const points = type === "diamond" ? [p(0,0),p(7,5),p(14,0),p(7,-5)] : type === "box" ? [p(0,5),p(10,5),p(10,-5),p(0,-5)] : [p(0,0),p(11,5),p(11,-5)];
+        result.push(pathPrimitive(commandBuilder().add_polygon(points,true).build(),color));
+      }
+    };
+    if (edge.operator === "<->") head(route[0],curve?.[1] ?? route[1],edge.startHead);
+    if (edge.operator !== "--") head(route[route.length-1],curve?.[2] ?? route[route.length-2],edge.endHead);
+  }
+  if (box) {
+    if (edge.labelPlate) result.push(pathPrimitive(outline(commandBuilder(box.x,box.y),"rectangle",box.width,box.height,0,6),colors.panel,colors.border,1));
+    result.push(textPrimitive(edge, { x: box.x + 7, y: box.y + 4,
+      width: box.width - 14, height: box.height - 8 }, "edge", colors.muted));
+  }
+  return result;
+}
+
+function primitiveBounds(primitive) {
+  if (primitive.type === "text" || primitive.type === "image") return primitive.box;
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  // Including cubic controls is conservative and never clips a curve.
+  for (const command of primitive.commands) for (let i = 1; i < command.length; i += 2) {
+    left = Math.min(left, command[i]); right = Math.max(right, command[i]);
+    top = Math.min(top, command[i + 1]); bottom = Math.max(bottom, command[i + 1]);
+  }
+  const padding = (primitive.width ?? 0) / 2;
+  return { x: left - padding, y: top - padding,
+    width: right - left + padding * 2, height: bottom - top + padding * 2 };
+}
+
+export function createScene(nodes, edges, colors) {
+  const primitives = [], byId = new Map(nodes.map(node => [node.id, node]));
+  for (const node of nodes) {
+    if ((node.icon || node.shape === "image") && !node.imageState?.asset) {
+      const reason = node.imageState?.error || (node.imageState?.loading ? "Image is still loading." : "Image is not loaded.");
+      throw new Error(`Cannot export image "${node.id}" (${node.icon ?? "no file reference"}): ${reason}`);
+    }
+  }
+  for (const node of nodes) if (node.container) primitives.push(...shapePrimitives(node,colors,true));
+  for (const edge of edges) {
+    const source = byId.get(edge.source), target = byId.get(edge.target);
+    if (!source || !target) continue;
+    const geometry = edgeGeometry(edge, source, target, nodes);
+    primitives.push(...routePrimitives(geometry.route, colors, false, edge, geometry.curve, true));
+  }
+  for (const node of nodes) if (!node.container) primitives.push(...shapePrimitives(node, colors, true));
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  // Transparent image content can be smaller than its rectangular node.
+  for (const node of nodes) if (node.shape === "image") {
+    const b = bounds(node);
+    left = Math.min(left, b.x); top = Math.min(top, b.y);
+    right = Math.max(right, b.x + b.width); bottom = Math.max(bottom, b.y + b.height);
+  }
+  for (const primitive of primitives) {
+    const b = primitiveBounds(primitive);
+    left = Math.min(left, b.x); top = Math.min(top, b.y);
+    right = Math.max(right, b.x + b.width); bottom = Math.max(bottom, b.y + b.height);
+  }
+  return { primitives, bounds: primitives.length ? { x: left, y: top, width: right - left, height: bottom - top } :
+    { x: 0, y: 0, width: 1, height: 1 }, background: colors.bg };
+}
+
+function paintPrimitives(primitives, camera, window) {
+  const result = [], zoom = camera.zoom;
+  for (const primitive of primitives) {
+    const b = primitiveBounds(primitive), position = screenPoint(b, camera);
+    if (primitive.type === "image") {
+      result.push(image(primitive.path).absolute().left(position.x).top(position.y)
+        .w(b.width * zoom).h(b.height * zoom).opacity(primitive.opacity??1));
+      continue;
+    }
+    if (primitive.type === "text") {
+      const box = div().absolute().left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom).overflow_hidden();
+      for (const line of primitive.lines) {
+        let text = div().absolute().left((line.x - b.x) * zoom).top((line.y - b.y) * zoom)
+          .w(line.width * zoom).h(line.height * zoom).font_family(primitive.fontFamily)
+          .text_size(primitive.fontSize * zoom).line_height(primitive.lineHeight / primitive.fontSize)
+          .font_weight(primitive.bold ? 700 : 400).text_color(primitive.color).whitespace_nowrap();
+        if (primitive.italic) text = text.italic();
+        if (primitive.textAlign === "left") text = text.text_left();
+        else if (primitive.textAlign === "right") text = text.text_right();
+        else text = text.text_center();
+        box.child(text.child(line.text));
+      }
+      result.push(box);
+      continue;
+    }
+    const builder = primitive.fill ? PathBuilder.fill() : PathBuilder.stroke(primitive.width * zoom);
+    const px = x => (x - b.x) * zoom, py = y => (y - b.y) * zoom;
+    for (const command of primitive.commands) {
+      if (command[0] === "M") builder.move_to(px(command[1]), py(command[2]));
+      else if (command[0] === "L") builder.line_to(px(command[1]), py(command[2]));
+      else if (command[0] === "C") builder.cubic_bezier_to(px(command[5]), py(command[6]),
+        px(command[1]), py(command[2]), px(command[3]), py(command[4]));
+      else builder.close();
+    }
+    if (primitive.dash) builder.dash_array(primitive.dash.map(length => length * zoom));
+    result.push(window.paint_path(builder.build(), primitive.fill ?? primitive.stroke).absolute()
+      .left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom));
+  }
+  return result;
+}
+
+export function renderShape(node, camera, colors, window) {
+  return paintPrimitives(shapePrimitives(node, colors), camera, window);
+}
+
+function renderRoute(route, camera, colors, window, draft, label = "", edge = null, curve = null) {
+  return paintPrimitives(routePrimitives(route, colors, draft, edge ?? { label }, curve), camera, window);
+}
+
+export function renderEdge(edge, sourceNode, targetNode, camera, colors, window, allNodes = [sourceNode, targetNode], painted = null, size = null) {
+  const geometry = edgeGeometry(edge, sourceNode, targetNode, allNodes);
+  if (size && !edge.label) {
+    const points=geometry.curve || geometry.route;
+    if (points.every(p=>p.x*camera.zoom+camera.x < -24) || points.every(p=>p.x*camera.zoom+camera.x > size.width+24) ||
+        points.every(p=>p.y*camera.zoom+camera.y < -24) || points.every(p=>p.y*camera.zoom+camera.y > size.height+24)) return [];
+  }
+  const primitives = routePrimitives(geometry.route, colors, false, edge, geometry.curve);
+  if (painted) {
+    // Hover should not reroute the graph or lay out every label on each mouse move.
+    const box = edge.label && !edge.editing ? primitives[primitives.length - 1]?.box : null;
+    const label = box && { x: box.x - 7, y: box.y - 4, width: box.width + 14, height: box.height + 8 };
+    painted.set(edge.id, { geometry, label });
+  }
+  return paintPrimitives(primitives, camera, window);
+}
+
+// Used only when a draft endpoint sits in a nonrectangular node's bounding-box
+// whitespace; clip a direct ray to the actual shape rather than its box.
+function boundaryToward(node, target) {
+  if (node.anchor === true) return center(node);
+  const origin = center(node);
+  const dx = target.x - origin.x, dy = target.y - origin.y, length = Math.hypot(dx, dy);
+  if (length < EPS) return portOn(node, "right");
+  // Extend the ray past the full node even if the other endpoint is inside it.
+  const reach = Math.max(node.width, node.height, 1) * 2;
+  const ray = { x: dx / length * reach, y: dy / length * reach };
+  let inside = 0, outside = 1;
+  for (let i = 0; i < 32; i++) {
+    const t = (inside + outside) / 2;
+    if (contains(node, { x: origin.x + ray.x * t, y: origin.y + ray.y * t })) inside = t;
+    else outside = t;
+  }
+  return { x: origin.x + ray.x * outside, y: origin.y + ray.y * outside };
+}
+
+export function renderDraft(fromNode, targetWorld, camera, colors, window, routingMode = "adaptive") {
+  if (contains(fromNode, targetWorld)) return [];
+  if (routingMode === "straight") {
+    return renderRoute([boundaryToward(fromNode, targetWorld), targetWorld], camera, colors, window, true);
+  }
+  if (routingMode === "curved") {
+    const target = { id: "draft-target", x: targetWorld.x, y: targetWorld.y, width: 1, height: 1,
+      shape: "text", anchor: true };
+    const geometry = curvedGeometry({ bend: 60 }, fromNode, target);
+    return renderRoute(geometry.route, camera, colors, window, true, "", null, geometry.curve);
+  }
+  if (fromNode.anchor === true) {
+    let route = simplify(elbowRoute(center(fromNode), targetWorld, [], null));
+    if (route.length < 2) route = [center(fromNode), targetWorld];
+    else route[route.length - 1] = targetWorld;
+    return renderRoute(route, camera, colors, window, true);
+  }
+  const box = bounds(fromNode);
+  if (targetWorld.x >= box.x && targetWorld.x <= box.x + box.width &&
+      targetWorld.y >= box.y && targetWorld.y <= box.y + box.height) {
+    return renderRoute([boundaryToward(fromNode, targetWorld), targetWorld], camera, colors, window, true);
+  }
+  const side = nearestSide(fromNode, targetWorld, "right"), from = ports(fromNode).find(port => port.side === side);
+  const distance = side === "right" ? targetWorld.x - box.x - box.width :
+    side === "left" ? box.x - targetWorld.x : side === "bottom" ? targetWorld.y - box.y - box.height : box.y - targetWorld.y;
+  const start = stub(fromNode, from, distance > EPS ? Math.min(24, distance / 2) : 24);
+  const route = simplify([from, ...elbowRoute(start, targetWorld, [box], side)]);
+  return renderRoute(route, camera, colors, window, true);
+}

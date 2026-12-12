@@ -1,0 +1,7 @@
+Lucide security, actor, data, and infrastructure icons
+Source: https://github.com/lucide-icons/lucide/tree/2f44fd7ca3943a86f73de4416ab316c8261eb232
+Copyright (c) 2026 Lucide Icons and Contributors.
+Feather-derived assets: Copyright (c) 2013-present Cole Bemis.
+The complete upstream ISC and MIT notices are included in LICENSE.txt.
+
+Unmodified upstream SVGs are retained under originals/. Each unsuffixed SVG is a local adaptation that replaces currentColor with theme-neutral #777777 so inserted artwork stays visible on light and dark canvases. The -light.svg and -dark.svg variants replace currentColor with #18181b and #f4f4f5 respectively. Geometry is unchanged. No vendor/product logos are adapted.

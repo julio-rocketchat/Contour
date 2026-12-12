@@ -1,0 +1,68 @@
+direction: right
+
+# Build and test the same revision before promoting its artifact.
+push: Git push {
+  left: 0; top: 160
+  shape: oval
+  width: 132; height: 72
+  style.fill: "#282B35"; style.stroke: "#9298AC"
+  style.font-color: "#F4F4F6"; style.font-size: 17
+}
+compile: Build {
+  left: 220; top: 60
+  style.border-radius: 14
+  width: 150; height: 76
+  style.fill: "#252748"; style.stroke: "#9E9BFF"
+  style.font-color: "#E2E0FF"; style.font-size: 17
+}
+test: Run tests {
+  left: 220; top: 256
+  style.border-radius: 14
+  width: 150; height: 76
+  style.fill: "#252748"; style.stroke: "#9E9BFF"
+  style.font-color: "#E2E0FF"; style.font-size: 17
+}
+bundle: Package {
+  left: 466; top: 158
+  style.border-radius: 14
+  width: 148; height: 76
+  style.fill: "#282B35"; style.stroke: "#9298AC"
+  style.font-color: "#F4F4F6"; style.font-size: 17
+}
+stage: Staging {
+  left: 710; top: 158
+  style.border-radius: 14
+  width: 148; height: 76
+  style.fill: "#163936"; style.stroke: "#5AC9B3"
+  style.font-color: "#C6F8EB"; style.font-size: 17
+}
+verify: Ready? {
+  left: 952; top: 134
+  shape: diamond
+  width: 150; height: 124
+  style.fill: "#403427"; style.stroke: "#E7B269"
+  style.font-color: "#FFE3B8"; style.font-size: 17
+}
+deploy: Production {
+  left: 1196; top: 60
+  style.border-radius: 14
+  width: 164; height: 76
+  style.fill: "#163936"; style.stroke: "#5AC9B3"
+  style.font-color: "#C6F8EB"; style.font-size: 17
+}
+hold: Review {
+  left: 1196; top: 256
+  style.border-radius: 14
+  width: 164; height: 76
+  style.fill: "#402738"; style.stroke: "#E58BB8"
+  style.font-color: "#FFD0E4"; style.font-size: 17
+}
+
+push -> compile
+push -> test
+compile -> bundle
+test -> bundle
+bundle -> stage: Publish
+stage -> verify: Probe
+verify -> deploy: Yes
+verify -> hold: No

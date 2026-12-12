@@ -1,0 +1,14 @@
+direction: right
+
+web: Storefront {style.border-radius: 12}
+api: Orders API {style.border-radius: 12}
+orders: Orders {shape: cylinder}
+mailer: Receipts {style.border-radius: 12}
+events: Events {shape: queue}
+outbox: Outbox {shape: cylinder}
+
+web -> api: Checkout
+api -> orders: Save
+orders -> outbox: New order
+outbox -> events: Relay
+events -> mailer: Notify

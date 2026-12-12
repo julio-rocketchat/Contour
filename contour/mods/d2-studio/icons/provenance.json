@@ -1,0 +1,1024 @@
+{
+  "version": 1,
+  "retrieved": "2026-12-07",
+  "originals": "Kubernetes SVGs are unchanged. Lucide originals are in security/originals/; each adaptation is recorded per icon.",
+  "archives": [],
+  "icons": [
+    {
+      "id": "kubernetes:pod",
+      "file": "mods/d2-studio/icons/kubernetes/pod.svg",
+      "sha256": "3356f7ca970f811da2b1aa34a0f13e846255378727809ab6629837a842db0a2d",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/pod.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:deploy",
+      "file": "mods/d2-studio/icons/kubernetes/deploy.svg",
+      "sha256": "d96f6e93a0f57ca9583b2120e3ddb4453afb5a29aa6d8c1360e8eb8e458489f7",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/deploy.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:rs",
+      "file": "mods/d2-studio/icons/kubernetes/rs.svg",
+      "sha256": "234adcccb525efccc79dd996bdc18d73b5ac57c74beb8ee8549726f6b2beb5a7",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/rs.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:sts",
+      "file": "mods/d2-studio/icons/kubernetes/sts.svg",
+      "sha256": "a35e5fafa0d5d642eeb5edbe4692716e95a763188ef16d0ec1476b7e082ece27",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/sts.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:ds",
+      "file": "mods/d2-studio/icons/kubernetes/ds.svg",
+      "sha256": "5acb397d5b55f6a4c1fb6750a7ff5faa6f846f4d82b59ec06f0b80faebfcd19d",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/ds.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:job",
+      "file": "mods/d2-studio/icons/kubernetes/job.svg",
+      "sha256": "1f0f273f4271b2a5b22c1422d82187579f548619c8c030f9e2226bccfb3ce67f",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/job.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:cronjob",
+      "file": "mods/d2-studio/icons/kubernetes/cronjob.svg",
+      "sha256": "7cbd1aba0bfd3570e512ab1a0f1f4ecf11c1148bb96a3e38d93fa0a0ef51f262",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/cronjob.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:hpa",
+      "file": "mods/d2-studio/icons/kubernetes/hpa.svg",
+      "sha256": "7b92a11ab6050825927bc91bf654499a02e8f8488b059d2578ab22037900fbed",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/hpa.svg",
+      "variants": {},
+      "originalName": "Horizontal Pod Autoscaler",
+      "displayName": "HPA"
+    },
+    {
+      "id": "kubernetes:vpa",
+      "file": "mods/d2-studio/icons/kubernetes/vpa.svg",
+      "sha256": "05c86a9acc4aff55bb20f3c94399368b82417f21961de1f92b3f0a1301da0aae",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/vpa.svg",
+      "variants": {},
+      "originalName": "Vertical Pod Autoscaler",
+      "displayName": "VPA"
+    },
+    {
+      "id": "kubernetes:svc",
+      "file": "mods/d2-studio/icons/kubernetes/svc.svg",
+      "sha256": "a86fad881253c4d7abbe7413c0efbca2e7dde7e54a55774f79349494bd823990",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/svc.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:ing",
+      "file": "mods/d2-studio/icons/kubernetes/ing.svg",
+      "sha256": "66ac75442eff83ef51a8d1ef01edd858cc621b0f43ff60e2170f1d10c4d49813",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/ing.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:ep",
+      "file": "mods/d2-studio/icons/kubernetes/ep.svg",
+      "sha256": "98f6e8adc3859cc625ee5ea67d3858b05dd4841dd8583b195a171c92a6b79bd4",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/ep.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:netpol",
+      "file": "mods/d2-studio/icons/kubernetes/netpol.svg",
+      "sha256": "99ec4a960470a6cc38cb78eb571d8f6f39f41622d03e1fc85dadd4a6608e9d3d",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/netpol.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:cm",
+      "file": "mods/d2-studio/icons/kubernetes/cm.svg",
+      "sha256": "79cd881b717aed580d90a83f4c67c7f2c2b5672a26669ef61d0ddd2da6aac2af",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/cm.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:secret",
+      "file": "mods/d2-studio/icons/kubernetes/secret.svg",
+      "sha256": "144fb9972d456ef172fcebbe6a6d7d4921254c6586b0381962c9add0b34468c2",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/secret.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:sa",
+      "file": "mods/d2-studio/icons/kubernetes/sa.svg",
+      "sha256": "fd113e685c6842c074f8916cdd2424241fcaa64dabddce82f9ad60f9b1d93285",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/sa.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:role",
+      "file": "mods/d2-studio/icons/kubernetes/role.svg",
+      "sha256": "4b3c4407e2ffe7fac8599aea02e0f45c720ba81a6891c37f1678ba89c75048e6",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/role.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:rb",
+      "file": "mods/d2-studio/icons/kubernetes/rb.svg",
+      "sha256": "68e9b6ec0f9771ddca87dab21dfc7c66866c1837fa62e703e45a206adfa21f7f",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/rb.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:c-role",
+      "file": "mods/d2-studio/icons/kubernetes/c-role.svg",
+      "sha256": "d3c575d16b61b1ec9f4d7c5a053d23a8e259798dc479a3783b7d2af1709c0a8f",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/c-role.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:crb",
+      "file": "mods/d2-studio/icons/kubernetes/crb.svg",
+      "sha256": "43c8ee863fc6d3a690fce223f6e173bed3f988f147370d65e0d15b1c376aafd4",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/crb.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:ns",
+      "file": "mods/d2-studio/icons/kubernetes/ns.svg",
+      "sha256": "6539e288ca6f5ce9c88aedf8520301618d0b1e0115783483104096b0c5a8ad19",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/ns.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:crd",
+      "file": "mods/d2-studio/icons/kubernetes/crd.svg",
+      "sha256": "099c4a2f555134b9cdb2ead2d5d5c2c78da84516c5f0f7c2b2e88d7e9fc825f4",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/crd.svg",
+      "variants": {},
+      "originalName": "CustomResourceDefinition",
+      "displayName": "CRD"
+    },
+    {
+      "id": "kubernetes:quota",
+      "file": "mods/d2-studio/icons/kubernetes/quota.svg",
+      "sha256": "106a65ac31e998a35316e37a46a531faa2475d3546043c93b418a867fc8f8dd5",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/quota.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:limits",
+      "file": "mods/d2-studio/icons/kubernetes/limits.svg",
+      "sha256": "5fc6beb333b380c11a38dddb6a94a0b18bb1d4c74f095de1497dcf67c05d9728",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/limits.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:pv",
+      "file": "mods/d2-studio/icons/kubernetes/pv.svg",
+      "sha256": "93d6ccca227c8631eaac916fc37911d5c16e07607cbd4bfb8825e2972c22ad66",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/pv.svg",
+      "variants": {},
+      "originalName": "PersistentVolume",
+      "displayName": "PV"
+    },
+    {
+      "id": "kubernetes:pvc",
+      "file": "mods/d2-studio/icons/kubernetes/pvc.svg",
+      "sha256": "1be3839623947b0c6d3283538f213c2793398c720dc8f739436371e96462bb26",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/pvc.svg",
+      "variants": {},
+      "originalName": "PersistentVolumeClaim",
+      "displayName": "PVC"
+    },
+    {
+      "id": "kubernetes:sc",
+      "file": "mods/d2-studio/icons/kubernetes/sc.svg",
+      "sha256": "829f6a257572269ab97e6967aeabef76dd9ab23d93cfcc4d5f43dd754a8162c6",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/sc.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:vol",
+      "file": "mods/d2-studio/icons/kubernetes/vol.svg",
+      "sha256": "07624349d456d064e411b3a3710370be6487568808b72e2dfc97ca5c78f5d020",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/resources/unlabeled/vol.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:node",
+      "file": "mods/d2-studio/icons/kubernetes/node.svg",
+      "sha256": "a99367b8a805d9bbc91ef82cf47c8a243fe4e6dd8ff2ce4342f597c2cbec965a",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/infrastructure_components/unlabeled/node.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:control-plane",
+      "file": "mods/d2-studio/icons/kubernetes/control-plane.svg",
+      "sha256": "781a768bc7c6f6fcf796e9bebc10692fbabcf3f680945191e6cedc5819ac03e2",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/infrastructure_components/unlabeled/control-plane.svg",
+      "variants": {}
+    },
+    {
+      "id": "kubernetes:etcd",
+      "file": "mods/d2-studio/icons/kubernetes/etcd.svg",
+      "sha256": "d700f6d4ca360656b29138fe3424ead6d7e89ce46f2eb3b932df92e67e378d0e",
+      "source": "https://raw.githubusercontent.com/kubernetes/community/1b20e8f66c13f35a59b690958610bdcac51ae93a/icons/svg/infrastructure_components/unlabeled/etcd.svg",
+      "variants": {},
+      "originalName": "etcd (cluster datastore)",
+      "displayName": "etcd"
+    },
+    {
+      "id": "security:user-round",
+      "file": "mods/d2-studio/icons/security/user-round.svg",
+      "sha256": "ecd0bf2da0237778991fb0eef2c201488e6d3ba8e3187ebd6bde27def0e088cf",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/user-round-light.svg",
+          "sha256": "ba3912fbd37148f74cdaf7a46f7558d9db28fefc760d60531347dc32953ac543",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/user-round-dark.svg",
+          "sha256": "a0d654efa0cae522495cefa52418ee67c1d8fb41bdbbf45f85b7fef501f6c7ca",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/user-round.svg",
+        "sha256": "84870f26f3faf8da45da84174517519e81b9e8f00319c78954fcbb74f50038a1",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:users-round",
+      "file": "mods/d2-studio/icons/security/users-round.svg",
+      "sha256": "932e0141d7a3b6a57b1ec0e43474600b35df55e9929c4594f0d557bd9fad49c4",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/users-round.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/users-round-light.svg",
+          "sha256": "8a43e5fc9b6d35e37559e6161cc62709974a75cc7e309473b5be2e409e27b6dd",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/users-round.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/users-round-dark.svg",
+          "sha256": "947e38b550c149c5c395504d2a49fd474c269252d966afac2c7a6b1116b99105",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/users-round.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/users-round.svg",
+        "sha256": "8b41ee3ada1609e25a410d64056aa333952cf27d770f0c379a100065270de7f7",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/users-round.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:user-round-cog",
+      "file": "mods/d2-studio/icons/security/user-round-cog.svg",
+      "sha256": "101f1e108ea6ddeefc7feb917393b2d09959fa9794d61be355e2ca9a6d231758",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round-cog.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/user-round-cog-light.svg",
+          "sha256": "5c5b4137f395762d201b46843e6d860cf047aa81c7dde8cb6d6a4865d7ae94b9",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round-cog.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/user-round-cog-dark.svg",
+          "sha256": "5f4b1a09e0f22c93b15bbec6d17cd58bc1db9c569b6222b64938660d23ce0af4",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round-cog.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/user-round-cog.svg",
+        "sha256": "e2a0800581b8f4df232961dbf8dcd53b4548f3d807274fa4378375619d992274",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/user-round-cog.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:bot",
+      "file": "mods/d2-studio/icons/security/bot.svg",
+      "sha256": "4108fc3397b0c9144bd85929e32cf0dbcdbd35d9ceead449ef898839900b8006",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bot.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/bot-light.svg",
+          "sha256": "1a0fb03214797dc6da2202e087da5cbc8feedd508e784fdc18f20252a5250c31",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bot.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/bot-dark.svg",
+          "sha256": "d7b829e110800b44407b18052b73f86f91af40aed39a6de76568544b9ac506b5",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bot.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/bot.svg",
+        "sha256": "e46fe72fc5b33d7a17b0112df85da9ded851860312e8353f4fe23d87a4ce77f5",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bot.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:skull",
+      "file": "mods/d2-studio/icons/security/skull.svg",
+      "sha256": "0ff9368a11c275f1ec56046d8936de3bfd2cd02b65a3c0997d4fd04d24dceb9a",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/skull.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/skull-light.svg",
+          "sha256": "d9e5d059b2fb2e797af1d1c1a424c81b9b34b483b45d3fc0faa82de51c186f7a",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/skull.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/skull-dark.svg",
+          "sha256": "4208c193a2a71536a33595dada2d4006b8a9c81c9ba6e89afa25e006427e5de8",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/skull.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/skull.svg",
+        "sha256": "577aac54f9e7ded7bbed302f001179136dd7da598c96731c992ea12f931b9eee",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/skull.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:shield-check",
+      "file": "mods/d2-studio/icons/security/shield-check.svg",
+      "sha256": "66fba6746eb79a4ced9db47fc936d6db264005a46d1eaec0baca3de0f8efdf0f",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-check.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/shield-check-light.svg",
+          "sha256": "e9e8f018999d7293fe6d5a5e3d8beffc2f80b8e60ca04d8ed28b6c6d1020060a",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-check.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/shield-check-dark.svg",
+          "sha256": "374305f999e4421e5264d45ae744553ec81cad5e33206f8b1bf17f31a7cc7223",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-check.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/shield-check.svg",
+        "sha256": "8d4fcdbde5bba4abb1a2f6fe53e37ceb6343a1d5449a9d88f6f97c1971d26c4e",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-check.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:shield-alert",
+      "file": "mods/d2-studio/icons/security/shield-alert.svg",
+      "sha256": "188522e34f798b088970cf70f2f9d86adf620c54e818b81b77b23c02701c7a0a",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-exclamation-point.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/shield-alert-light.svg",
+          "sha256": "9f85e701a4dafb350f7641623dc021e33173c4057459ef0043cee4db5a890c8a",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-exclamation-point.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/shield-alert-dark.svg",
+          "sha256": "090d1d50cb6c9e400620777cf4ec25006193b9119d1ab045cf984bcb0d50c8f6",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-exclamation-point.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/shield-alert.svg",
+        "sha256": "803008bc82bc53984204730f0bfc1ef5b20c8a7c588b9779948c691e03158c5c",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-exclamation-point.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:shield-off",
+      "file": "mods/d2-studio/icons/security/shield-off.svg",
+      "sha256": "7dfab5d21a6e83c5b67c025a9131ced800753ab2bd37034ed01cdd079f430755",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-off.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/shield-off-light.svg",
+          "sha256": "61f6498165d813df3e83afe08427fb7180d92af93d86f0b0203f79f0be9564c1",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-off.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/shield-off-dark.svg",
+          "sha256": "eee62ab0a2819098ef7593e3211c6459fbbef23510ea180af27ab5622c21a68a",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-off.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/shield-off.svg",
+        "sha256": "36104bdddf5c36c4eef483c1489d35747f3a9c09ad6520a0e78550c63a2101d8",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/shield-off.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:lock-keyhole",
+      "file": "mods/d2-studio/icons/security/lock-keyhole.svg",
+      "sha256": "9c212210cb0b7d7ab649083cb9947f1332f3522a5ed00b033175509d82b2b069",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/lock-keyhole.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/lock-keyhole-light.svg",
+          "sha256": "2776577e63045d5dc84acc8eb53f96ebfd11cd338d1e501e0697f47a703d5c5b",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/lock-keyhole.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/lock-keyhole-dark.svg",
+          "sha256": "0b55bebc921ebe845b1e7d071745c4fe29c6368754b11f886247ac93187295ad",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/lock-keyhole.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/lock-keyhole.svg",
+        "sha256": "fc0b8b7590d1d9e9bb0112c5c2e15a78ade0bfeca6d6f8c79fbbe149236d74be",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/lock-keyhole.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:key-round",
+      "file": "mods/d2-studio/icons/security/key-round.svg",
+      "sha256": "c9fd6b9b59ca7fd48d4cfc0a16bebe95fd79cf2adc1f00625502c14d48ec559f",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/key-round.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/key-round-light.svg",
+          "sha256": "8491e660470c249986e816a4071d47cccbbb1d0dc2a57df5e38cac2d78fac2fa",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/key-round.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/key-round-dark.svg",
+          "sha256": "aef911fcdf7cc529d93691a050c7efcd30c027ee89fcf9df4434d4edc6f4c463",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/key-round.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/key-round.svg",
+        "sha256": "f8cdea843754ed360e36b04bf6aa2c2b3610935dd39ffc685a36c4d0a05be248",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/key-round.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved.",
+      "originalName": "Cryptographic Key",
+      "displayName": "Key"
+    },
+    {
+      "id": "security:fingerprint",
+      "file": "mods/d2-studio/icons/security/fingerprint.svg",
+      "sha256": "53b1e3c8e6ec7e5e65d36f25fc2dc85c6196b365e1a32aba3c9868dcbdb930bd",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/fingerprint-pattern.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/fingerprint-light.svg",
+          "sha256": "6998974989caaf879eb5ad55e433f8d46845d9ec16959efe2d95847b83f5041c",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/fingerprint-pattern.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/fingerprint-dark.svg",
+          "sha256": "2852c7c6e115c63bbf1dd2d2cf379a2b3ae9def446f14b22ddfda2b1b3fe60fe",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/fingerprint-pattern.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/fingerprint.svg",
+        "sha256": "26a4e5756ca8fb809c7cf488a1b6b44f6921d4a34a37ca9be8facf53d362ad9b",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/fingerprint-pattern.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:badge-check",
+      "file": "mods/d2-studio/icons/security/badge-check.svg",
+      "sha256": "5cd757aca579c15b25d4fdc67c0ab40bf0149c6bf10b332d5378082c0607a51a",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/badge-check.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/badge-check-light.svg",
+          "sha256": "b5e6e767d431cbae1706d3a5dbfadc228d1cd1c9ed7439bf9ee5deeb454a1b23",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/badge-check.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/badge-check-dark.svg",
+          "sha256": "09543a86243aaf62bc411f3b228a1dceebdaa05b4f257614dc4462654e688e22",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/badge-check.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/badge-check.svg",
+        "sha256": "e770614a03a6d3ca8950f19cc34958d4f5ca4e96a7a9d0bfa9d7fb6a8f5bd1d6",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/badge-check.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:scan-face",
+      "file": "mods/d2-studio/icons/security/scan-face.svg",
+      "sha256": "dfd0d705c7c1da8b75be8d989cb0ddb34d3b3f90ea76da761ce6e454dceea3b0",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/scan-face.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/scan-face-light.svg",
+          "sha256": "ce907f860b0ddbd791be1268e2fd13cbae883c6d3e41079e0fba8252717d2baf",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/scan-face.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/scan-face-dark.svg",
+          "sha256": "07e9708fd5cdb4aa4effb3679a8b50b6284a87976c88919c9b62e8a1fb07cecf",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/scan-face.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/scan-face.svg",
+        "sha256": "048cfc02382d4e19d20558f432da555bdcd0f738bcd8e56c261b4b4ec25cc491",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/scan-face.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved.",
+      "originalName": "Identity Verification",
+      "displayName": "Identity Check"
+    },
+    {
+      "id": "security:brick-wall",
+      "file": "mods/d2-studio/icons/security/brick-wall.svg",
+      "sha256": "0dbab6f07bae7b97348abfcf006a638c8d5fefd6fc607e686643beb85ff258d4",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/brick-wall.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/brick-wall-light.svg",
+          "sha256": "ccc804c6e9334087aa0a6c6aba268d3d838fe231c5f6a68b0d275addc881ed73",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/brick-wall.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/brick-wall-dark.svg",
+          "sha256": "cf8d6a94d66375fe3817fcb1b41eedb61ce4cc25799b66185c6cc87e8b60365e",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/brick-wall.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/brick-wall.svg",
+        "sha256": "819daf0e7b1aec7a40d725c1400e698b6f94015f2fc5db8f33bde133be8e55af",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/brick-wall.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:eye",
+      "file": "mods/d2-studio/icons/security/eye.svg",
+      "sha256": "2a60413f591d6041321fed8ceea595f83e857fd75f3576986fb6f8eb564ba045",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/eye.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/eye-light.svg",
+          "sha256": "29ba93ff4e1fc963d4d95b99b4b542dc62e8d40cdf0a30ed592eccea011d461c",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/eye.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/eye-dark.svg",
+          "sha256": "6116f205d7e84329ec27a4b8ffd9589a17abe351c8c60d0e9ba5c0520ce7dc77",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/eye.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/eye.svg",
+        "sha256": "5bf90197dd7629cad64a2e48d1186a71559deb6121207d10e3dc5b19ebaffdcf",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/eye.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:file-key",
+      "file": "mods/d2-studio/icons/security/file-key.svg",
+      "sha256": "936faa36822d2e37aa93e7642f5915b7f55aacfc4122cd6710fdb417828dc16d",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-key.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/file-key-light.svg",
+          "sha256": "8240346a7941975eadba0ba3a5443f2edb08e821994155568108a641fdd869b3",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-key.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/file-key-dark.svg",
+          "sha256": "a63caedf02c8b5e40ddc6cbf5cb3cc70bcca771747e9b23f0493965ad05b53a6",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-key.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/file-key.svg",
+        "sha256": "5157f3fe5460485200dc3ee2e07dd43486c940bd03c5e244a6e96b8a5cb71652",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-key.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved.",
+      "originalName": "Sensitive Document",
+      "displayName": "Sensitive File"
+    },
+    {
+      "id": "security:database",
+      "file": "mods/d2-studio/icons/security/database.svg",
+      "sha256": "ab6af75d229de898e7448cedacb2873c68b34102bfc72337bfe992936c8a0873",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/database.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/database-light.svg",
+          "sha256": "061ff0386b1f4eaa9a5a4a6524275dbe3a4c488b6350d1ab6603c48dca4b3251",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/database.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/database-dark.svg",
+          "sha256": "f6a10eaee62160c56c525a0f9997eb113bc4778bc1a64d7c704a2dae6649c995",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/database.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/database.svg",
+        "sha256": "a5d696dc23193e57d62f0ad12852b5ba790c76ab3764483529a74ca1cf27abe0",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/database.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:hard-drive",
+      "file": "mods/d2-studio/icons/security/hard-drive.svg",
+      "sha256": "d0c125460cdb517b7bbf7289f2cdac8c5d6ec2452b8387da7bcec5a7e50d3c9f",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/hard-drive.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/hard-drive-light.svg",
+          "sha256": "70dfe9973b7c6c151f1888f9a16e1b90ce8689bb2acb75aff3682d01956ebe51",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/hard-drive.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/hard-drive-dark.svg",
+          "sha256": "13fad2fec2637e19642d728edc0c635659a5e3e6d671ee3c5e1c962c8bb8565b",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/hard-drive.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/hard-drive.svg",
+        "sha256": "324363c40f54e4ca843de0ad1d023b063b70a26a83bb2e0a9e9f4aad9af37378",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/hard-drive.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:server",
+      "file": "mods/d2-studio/icons/security/server.svg",
+      "sha256": "7e18b6989283e0dc7c8687829d5a162fbe97e2ab9cc4abbfbd073b35b238d70b",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/server.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/server-light.svg",
+          "sha256": "681c3734ad72b11328d5c883541206371ddc0e9a146a240730b014d02ef807cf",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/server.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/server-dark.svg",
+          "sha256": "f6965d635b8d62c555627a1004c3811c6d75936cb4e9153e788433331e83f780",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/server.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/server.svg",
+        "sha256": "f7bea54b609dc488f3b848995014041846b2443fd2a880653e9e583d7a034f61",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/server.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:laptop",
+      "file": "mods/d2-studio/icons/security/laptop.svg",
+      "sha256": "f47f07af85e28d776ae83fa6c09faebb2e75667d6a88df042d72b2322938469d",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/laptop.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/laptop-light.svg",
+          "sha256": "7cae16ca48e95f26dedc333026bfcf99c0e281f1bc14bb88d9686671394e15e9",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/laptop.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/laptop-dark.svg",
+          "sha256": "297983823eb8440d65369811516218bd1693500b77737257fe6106f94d35b428",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/laptop.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/laptop.svg",
+        "sha256": "b8389056d3b7125670b60a4bd03e6d4ecc440e228f4140e7b66c4e97dcb0dc70",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/laptop.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:smartphone",
+      "file": "mods/d2-studio/icons/security/smartphone.svg",
+      "sha256": "4b7b5b238e744f89e10c3d9d95d0be473ff1c95703a4201f4758de02962088f8",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/smartphone.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/smartphone-light.svg",
+          "sha256": "28a5fb7cdda11be1ba996643d667ef5afd449316a45e13b0dfda566a54d712fd",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/smartphone.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/smartphone-dark.svg",
+          "sha256": "1537c48a345f0e0ebf3161d82d8a52ee7ad1f3e8427288044989d87acd136956",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/smartphone.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/smartphone.svg",
+        "sha256": "402b7d0597760b37b84b969f2758a0c687b5da9886faac71ea49f881acd622ed",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/smartphone.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:cloud",
+      "file": "mods/d2-studio/icons/security/cloud.svg",
+      "sha256": "f9b699b852d23c219e6051264544183620245b9df2ef81d5d79e0d92d45d81bd",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/cloud.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/cloud-light.svg",
+          "sha256": "bc7fdfc8c5c7937f89908353b0af4573701be63e622482a3850c8bf8b5b9b00a",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/cloud.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/cloud-dark.svg",
+          "sha256": "e89a2fb732f15557a7dfc5e91037f7978ef716da0614743b0d0ec99ad9c233a5",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/cloud.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/cloud.svg",
+        "sha256": "dbc7ed03240659b66d88b7a54c46bca564f432b165c91f934adfdd0b3a9eef11",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/cloud.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:network",
+      "file": "mods/d2-studio/icons/security/network.svg",
+      "sha256": "72da75451e1c185e3baff1c6decd9d1a1db6e52d08871cb9c647fa2dcd67d7b5",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/network.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/network-light.svg",
+          "sha256": "5c6889cd9e504b4eab76e6f09d150fc8b07620e0cc0b359c57e97209f37eefb3",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/network.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/network-dark.svg",
+          "sha256": "3c5e9e772fdeadebc806761fd3f37bb86d773f42da0842bed1711a73b67a4ca0",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/network.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/network.svg",
+        "sha256": "626be730feea1e5ea7539fbf78b4a3fcb927ce5d7dc43364f2216908672ac792",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/network.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:globe",
+      "file": "mods/d2-studio/icons/security/globe.svg",
+      "sha256": "cf5878f17f97f4578bfe79d97a1fb347c2ab256923cc570b7905c0538c5b1c5b",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/globe.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/globe-light.svg",
+          "sha256": "c0a579d83912e0aca7a329d82c8aa693e7c1310ea85088db67a34a8bb94cd4a5",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/globe.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/globe-dark.svg",
+          "sha256": "cda35db274ff98b88058281fa56ea407b0e34b52e3c61726576ea4492cf1559f",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/globe.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/globe.svg",
+        "sha256": "82c6b8fa0b8e8d775ec9becd86f74a4e50bff7bee4c81f7362de45348504f14d",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/globe.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:container",
+      "file": "mods/d2-studio/icons/security/container.svg",
+      "sha256": "20396894bb1e80203e43e188ff6614a794adf63899ceaf052f44a83550693479",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/container.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/container-light.svg",
+          "sha256": "2cc506fbdbd22d7f7ab0c47a03749e2a109606e86b0585946aafb4e5210741c5",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/container.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/container-dark.svg",
+          "sha256": "35ae91daf4f272aa500fd34e375edbbb9aeb522b914fc4ec97ff71715e155a16",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/container.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/container.svg",
+        "sha256": "8a41c445ba181b69b4ccf652f46fec5df0f410d64fff5e2cc202600b4862c633",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/container.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:waypoints",
+      "file": "mods/d2-studio/icons/security/waypoints.svg",
+      "sha256": "a24f2a3729430cf062a7d0e339fe91d12efe6107056092841c7c8e71977bc1c0",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/waypoints.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/waypoints-light.svg",
+          "sha256": "e94c6c47b9ee460111403185b393b3c3075d9f3ae133fbdd2bf6b80bf48ca731",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/waypoints.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/waypoints-dark.svg",
+          "sha256": "0291af14279268d48fa9eb343ce6f8fbd75120da386d35394c63d960788f5a07",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/waypoints.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/waypoints.svg",
+        "sha256": "97f4eefc2548f3886749778befcdfb0620c8d9619799cbe3f1d2bb566b67dea9",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/waypoints.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:file-check",
+      "file": "mods/d2-studio/icons/security/file-check.svg",
+      "sha256": "8352324f2f47f6e7cc864c7efa2bc6f28161179fdd31f75ab2ccd13d461bd7d1",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-check.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/file-check-light.svg",
+          "sha256": "ecb6aed12d8e07087c16f397ba5df1d8eb8480df48f0ab72daf4fa566f8bab56",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-check.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/file-check-dark.svg",
+          "sha256": "83c3ff888e3995a16c418d7135d1cffe03c7ce4c4abcaf4f3945f17a33db01e7",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-check.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/file-check.svg",
+        "sha256": "c64133f05e44d87830e37c7a9c45a439c5146017f86e91e563f806ff8a2ad4c1",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/file-check.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:bug",
+      "file": "mods/d2-studio/icons/security/bug.svg",
+      "sha256": "209e0e65dd366c7688184fc9242186c236491b40476ff1cc52931ebbaadaef4b",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bug.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/bug-light.svg",
+          "sha256": "307dcd7b15c32ebe77afdd7b271a4c817d3e49394009421110b67764ec165f66",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bug.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/bug-dark.svg",
+          "sha256": "8e0cfc493d612fd0aacdbf9847c4b8521e8cac6f33adb1e38905880626cdf570",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bug.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/bug.svg",
+        "sha256": "c4fddf0d43b4c4f0b8fc52eb8810173c8d8bd25618034a70f162d85e8189d69d",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/bug.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:siren",
+      "file": "mods/d2-studio/icons/security/siren.svg",
+      "sha256": "6383586c5e124c2bea96e09fce11476135b530fd3ee4f0b3d183a477e40fb9c5",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/siren.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/siren-light.svg",
+          "sha256": "2d7f2f2f818411ff77553ea9fbb43b901971f2a566b3c2d22c01d1d7d50bedff",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/siren.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/siren-dark.svg",
+          "sha256": "588f428ab168deda72dc87448e18577f138119c036bf74a24381b414ebc628b3",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/siren.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/siren.svg",
+        "sha256": "27281c5d58ac4d60bc2ffbbc30374dee1171bb3cec3a9c78d5c010b5efd6ac16",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/siren.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    },
+    {
+      "id": "security:terminal",
+      "file": "mods/d2-studio/icons/security/terminal.svg",
+      "sha256": "8189fa49afd93b2958125125df8ea8e0c1eab61427f99720f7290fc848b46936",
+      "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/terminal.svg",
+      "variants": {
+        "light": {
+          "file": "mods/d2-studio/icons/security/terminal-light.svg",
+          "sha256": "5dd43bacb8ed4cb51c2d2d9e4336f798fb1229408085489aa844295233d4ae2f",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/terminal.svg",
+          "modification": "currentColor replaced with #18181b"
+        },
+        "dark": {
+          "file": "mods/d2-studio/icons/security/terminal-dark.svg",
+          "sha256": "cfcf296b7b51229c7749dad74b19770547219e52bb7818a1033d293044ff694e",
+          "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/terminal.svg",
+          "modification": "currentColor replaced with #f4f4f5"
+        }
+      },
+      "original": {
+        "file": "mods/d2-studio/icons/security/originals/terminal.svg",
+        "sha256": "4f9b6488b237757d5cb615ccd07502fa99774826839e2a99017784bdb2596f1a",
+        "source": "https://raw.githubusercontent.com/lucide-icons/lucide/2f44fd7ca3943a86f73de4416ab316c8261eb232/icons/terminal.svg"
+      },
+      "modification": "Root stroke currentColor replaced with #777777 (theme-neutral default); other source attributes preserved."
+    }
+  ],
+  "excluded": []
+}
