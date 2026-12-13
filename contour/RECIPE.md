@@ -1,8 +1,8 @@
-# Contour
+# Contour (Canvas)
 
 Draw a diagram in a Herdr tab or floating window, then share editable D2 with a teammate or coding agent. Move shapes and arrow labels on a native canvas, compare source with a rendered preview and export the whole board or a selection. For Herdr Desktop on macOS, Linux and Windows.
 
-![Contour](preview.png)
+![Contour (Canvas)](preview.png)
 
 ## What you see
 
