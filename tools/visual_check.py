@@ -134,10 +134,30 @@ def check_live():
     restored = live('inspect', '--source')
     assert restored['source'] == state['source'] and restored['selection'] == ['compile']
     wait_for(lambda: fixture.read_bytes() == original)
+
+    # A large proposal must reach one review without interrupting Herdr's
+    # listener. Test the real embedded runtime, not just Node's D2 compiler.
+    batch = []
+    for group, left in [('first', 80), ('second', 2520)]:
+        batch.append(dict(op='add', id=group, x=left, y=1200, width=2280, height=1320))
+        for i in range(90):
+            batch.append(dict(op='add', id=f'{group}.service{i}', x=left + 60 + (i % 10) * 220,
+                              y=1280 + (i // 10) * 135, width=160, height=80))
+        for i in range(0, 60, 2):
+            batch.append({'op':'connect', 'from':f'{group}.service{i}', 'to':f'{group}.service{i+1}'})
+    changes = profile / 'two-diagrams.json'
+    changes.write_text(json.dumps(batch), encoding='utf-8')
+    review = live('propose', '--ops', '@' + str(changes), '--revision', restored['revision'], '--title', 'Two diagrams')
+    assert review['pending'] and review['changed']
+    during = live('inspect', '--source')
+    assert during['pending'] == 'Two diagrams' and during['source'] == state['source']
+    app('do', 'd2-studio.review-discard')
+    wait_for(lambda: not live('inspect')['pending'])
+    assert live('inspect')['revision'] == restored['revision'] and fixture.read_bytes() == original
     app('do', 'd2-studio.live')
     wait_for(lambda: not list(home.glob('contour-live-*')))
     app('do', 'd2-studio.fit')
-    print('Live selection, discard, apply, stale revision, one-step undo and disconnect passed.', flush=True)
+    print('Live selection, discard, apply, stale revision, one-step undo, multi-diagram review and disconnect passed.', flush=True)
 
 
 version = app('--version').stdout.decode('utf-8').strip().split()[-1]

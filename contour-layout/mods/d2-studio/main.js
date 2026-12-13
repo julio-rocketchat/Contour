@@ -13,13 +13,14 @@ import { h_flex, v_flex, Editor, EditorState, Input, InputState, Textarea, Texta
 import { appHome, readTextFile, writeTextFile, pickFiles, pickFolder, props, settings, checking, closeOverlay, run, nextCommand, panes, spaces } from "herdr";
 import { helper, shortcut, canvasFont } from "./platform.js";
 import { normalizePath, dirname, joinPath } from "./paths.js";
-import { parseDocument, patchNode, patchNodes, patchEdge, addNode, deleteItems, nextId, autoLayoutSource } from "./model.js";
+import { parseDocument, positionEditor, patchNode, patchNodes, patchEdge, addNode, deleteItems, nextId, autoLayoutSource } from "./model.js";
 import { connect, connectionEndpoint, connectionOptions, endpointChanges, endpointNode } from "./connections.js";
 import { regroup, expandContainers } from "./model.js";
 import { tidy } from "./layout.js";
 import { SceneIds, snapshot } from "./scene.js";
 import { screenPoint, worldPoint, fitCamera, zoomCamera, hitNode, edgeRoute, edgeHandles, edgeLabelBox, bendEdge, ports } from "./geometry.js";
 import { renderShape, renderEdge } from "./painting.js";
+import { viewport } from "./viewport.js";
 import { CaptureSurface } from "./capture.js";
 import { LiveSession } from "./live.js";
 import { Review } from "./review.js";
@@ -382,6 +383,8 @@ export default class Contour extends View {
     this.review.pending = null;
     this.title.active=false;
     this.flight?.cancel();
+    this.zoomTimer?.cancel();
+    this.zoomTimer = null;
     this.split=false;
     this.presentation=null;
     this.mode="diagram";
@@ -558,6 +561,8 @@ export default class Contour extends View {
   }
 
   loadGraph(source, saved = null, sourceEdit = false, graph = parseDocument(source)) {
+    this.positions = null;
+    this.graph = graph;
     this.hover = null;
     this.paintFrame = null;
     this.paintedEdges.clear();
@@ -876,6 +881,23 @@ export default class Contour extends View {
     this.saveTask = cx.timer.after(350, cx => cx.spawn(async cx => this.save(cx)));
   }
 
+  commitMove(source, plan, cx, previous = source) {
+    if (source === previous && source === this.source && source === this.graphSource) {
+      this.positions ??= positionEditor(source);
+      const next = this.positions?.move(plan);
+      if (next != null) {
+        const dx = Math.round(plan.dx), dy = Math.round(plan.dy);
+        if (dx !== plan.dx || dy !== plan.dy) {
+          previewMove(plan, dx, dy);
+          invalidateRoutes(this.allNodes, plan.nodes);
+        }
+        this.recordChange(next, cx, previous, 0, 0, this.graph);
+        return;
+      }
+    }
+    this.commit(moveSource(source, plan), cx, previous);
+  }
+
   commit(source, cx, previous = this.source) {
     if (source === previous) return;
     const graph = parseDocument(source), { nodes } = graph;
@@ -903,7 +925,11 @@ export default class Contour extends View {
     this.camera.x -= shiftX * this.camera.zoom;
     this.camera.y -= shiftY * this.camera.zoom;
     this.replaceSource(source);
-    this.loadGraph(source, null, false, graph);
+    if (graph && graph === this.graph) {
+      this.graphSource = source;
+      this.hover = this.paintFrame = this.error = null;
+      this.paintedEdges.clear();
+    } else this.loadGraph(source, null, false, graph);
     this.keepDraft();
     this.status = this.path ? "Unsaved changes" : "Draft saved locally · not saved to a file";
     this.scheduleSave(cx);
@@ -1020,7 +1046,7 @@ export default class Contour extends View {
   async close(cx) {
     const cleanup = this.live.stop();
     this.title.active=false;this.title.input.release();
-    for (const timer of [this.flight,this.themeTimer,this.toastTimer,this.menuTimer,this.galleryTimer]) timer?.cancel();
+    for (const timer of [this.flight,this.zoomTimer,this.themeTimer,this.toastTimer,this.menuTimer,this.galleryTimer]) timer?.cancel();
     this.diagnosticTimer?.cancel();
     this.split=false;
     await this.preview.clear();
@@ -1166,6 +1192,13 @@ export default class Contour extends View {
   zoom(factor, cx, point = { x: this.size.width / 2, y: this.size.height / 2 }) {
     this.flight?.cancel();
     this.camera = zoomCamera(this.camera, point, factor);
+    // Keep the camera continuous. Only native glyph sizes are bucketed
+    // during motion; the trailing frame always uses exact sizes.
+    this.zoomTimer?.cancel();
+    this.zoomTimer = cx.timer.after(90, cx => {
+      this.zoomTimer = null;
+      cx.notify();
+    });
     this.fitPending = false;
     cx.notify();
   }
@@ -1392,8 +1425,10 @@ export default class Contour extends View {
       this.prepareMove(drag);
     }
     const snapped = snapMove(drag.snapBox, dx, dy, drag.targets, this.snapOptions(modifiers));
-    previewMove(drag.plan, snapped.dx, snapped.dy);
-    invalidateRoutes(this.allNodes);
+    if (snapped.dx !== drag.plan.dx || snapped.dy !== drag.plan.dy) {
+      previewMove(drag.plan, snapped.dx, snapped.dy);
+      invalidateRoutes(this.allNodes, drag.plan.nodes);
+    }
     this.activeGuides = snapped.guides;
   }
 
@@ -1431,7 +1466,7 @@ export default class Contour extends View {
       if (fitResize(drag.node, box, drag.corner, aspect)) guides.length = 0;
       Object.assign(this.nodeById.get(drag.node.id), box);
     }
-    invalidateRoutes(this.allNodes);
+    invalidateRoutes(this.allNodes, drag.plan?.nodes ?? [{node:this.nodeById.get(drag.node.id)}]);
     this.activeGuides = guides;
   }
 
@@ -2062,8 +2097,8 @@ export default class Contour extends View {
       try {
         const plan = createMove(this.allNodes, this.edges, this.selection, this.edgeSelection);
         previewMove(plan, offset[0] * step, offset[1] * step);
-        invalidateRoutes(this.allNodes);
-        this.commit(moveSource(this.source, plan), cx);
+        invalidateRoutes(this.allNodes, plan.nodes);
+        this.commitMove(this.source, plan, cx);
         this.syncInspector();
       } catch (error) { this.loadGraph(this.source); this.error = String(error); cx.notify(); }
       cx.stop_propagation();
@@ -2242,7 +2277,7 @@ export default class Contour extends View {
           if (drag.duplicate) this.restoreSelection(drag.previous);
           return;
         }
-        this.commit(moveSource(drag.copySource ?? drag.source, drag.plan), cx, drag.source);
+        this.commitMove(drag.copySource ?? drag.source, drag.plan, cx, drag.source);
         this.syncInspector();
       } else if (drag.kind === "waypoint") {
         if (drag.moved) this.changeEdge(drag.edge.id,{waypoints:drag.edge.waypoints},cx);
@@ -2351,13 +2386,12 @@ export default class Contour extends View {
     // The provisional viewport can cost thousands of grid segments that
     // would be discarded as soon as Herdr reports the real pane dimensions.
     if (this.canvasMeasured && this.background!=="plain" && !this.presentation) elements.push(this.renderGrid(colors));
-    const min=worldPoint({x:-24,y:-24},this.camera), max=worldPoint({x:this.size.width+24,y:this.size.height+24},this.camera);
-    const visible=n=>n.x<=max.x && n.y<=max.y && n.x+n.width>=min.x && (n.y+n.height>=min.y || n.shape==="image" && n.label);
-    for (const node of this.nodes) if (node.container && visible(node)) elements.push(...renderShape(node,this.camera,colors,window));
+    const visible = viewport(this);
+    for (const node of visible.nodes) if (node.container) elements.push(...renderShape(node,this.camera,colors,window,this.size));
     const reconnect = this.drag?.kind === "reconnect" ? (this.drag.moved ? this.drag : null) :
       this.reconnect?.end !== "waypoint" ? this.reconnect : null;
     const pending = this.connectFrom || reconnect ? this.endpointAt(this.pointer, this.pointerModifiers) : null;
-    for (const edge of this.edges) {
+    for (const edge of visible.edges) {
       let { source, target } = this.edgeNodes(edge);
       let preview = edge;
       if (reconnect && (reconnect.edgeId ?? reconnect.id) === edge.id) {
@@ -2369,7 +2403,7 @@ export default class Contour extends View {
       preview.selected = (this.edgeSelection.has(edge.id) || this.hover?.edge === edge) && this.colorPicker.active?.field !== "stroke";
       if (source && target) elements.push(...renderEdge(preview, source, target, this.camera, colors, window, this.allNodes, this.paintedEdges, this.size));
     }
-    for (const node of this.nodes) if (!node.container && visible(node)) elements.push(...renderShape(node, this.camera, colors, window));
+    for (const node of visible.nodes) if (!node.container) elements.push(...renderShape(node,this.camera,colors,window,this.size));
     if (this.presentation) return canvas.children(elements).child(presentationBar(this,colors));
     if (this.connectFrom) {
       const source = endpointNode(this.connectFrom, this.nodeById, "source");
@@ -2399,7 +2433,7 @@ export default class Contour extends View {
       const box = bounds(this.drag.point, this.pointer), position = screenPoint(box, this.camera);
       elements.push(div().absolute().left(position.x).top(position.y).w(box.width * this.camera.zoom).h(box.height * this.camera.zoom).bg(colors.selection).border(1).border_color(colors.accent));
     }
-    for (const node of this.nodes) if (this.selection.has(node.id) || node === this.hover?.node) {
+    for (const node of visible.nodes) if (this.selection.has(node.id) || node === this.hover?.node) {
       const p = screenPoint(node, this.camera), z = this.camera.zoom;
       const selected=this.selection.has(node.id);
       const outline=div().id("outline-"+node.id).absolute().left(p.x-4).top(p.y-4).w(node.width*z+8).h(node.height*z+8).border(1).border_color(colors.accent).rounded(selected?4:Math.min(16,(node.borderRadius||2)*z+4));
@@ -2570,7 +2604,7 @@ export default class Contour extends View {
   }
 
   render(cx) {
-    const colors={...this.colors,reducedMotion:this.reducedMotion};
+    const colors={...this.colors,reducedMotion:this.reducedMotion,zooming:!!this.zoomTimer};
     const root = v_flex().id("d2-studio").relative().size_full().min_h(0).overflow_hidden().rounded(UI.radius).bg(colors.bg).text_color(colors.fg).font_family(UI.font).text_size(UI.body)
       .when(Number(props()?.maxWidth)>=280,r=>r.max_w(Number(props().maxWidth)))
       .on_size_change((s,cx)=>{

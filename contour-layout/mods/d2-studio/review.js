@@ -3,7 +3,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { readTextFile } from "herdr";
 import { button } from "./ui.js";
 import { parseDocument } from "./model.js";
-import { applyOperations, diagramIds } from "./operations.js";
+import { operationSteps, diagramIds } from "./operations.js";
 import { analyze, improve } from "./quality.js";
 import { createScene, fitCamera } from "./geometry.js";
 import { renderShape, renderEdge } from "./painting.js";
@@ -34,13 +34,35 @@ export class Review {
   async propose(request, cx) {
     this.requireIdle();
     const v = this.view, base = v.source, revision = v.live.token;
-    const candidate = request.fix ? improve(base, request.ids) : applyOperations(base, request.operations);
+    const checkCurrent = () => {
+      if (revision !== v.live.token || base !== v.source || (request.expires && Date.now() >= request.expires)) {
+        throw new Error('The review is stale. Inspect the canvas again.');
+      }
+      this.requireIdle();
+    };
+    let candidate;
+    if (request.fix) candidate = improve(base, request.ids);
+    else {
+      // Herdr interrupts long QuickJS continuations. Yield between slices,
+      // never between commits: the entire batch is still one proposal.
+      const steps = operationSteps(base, request.operations);
+      let until = Date.now() + 12;
+      for (;;) {
+        const step = steps.next();
+        if (step.done) { candidate = step.value; break; }
+        if (Date.now() >= until) {
+          await cx.sleep(0);
+          checkCurrent();
+          until = Date.now() + 12;
+        }
+      }
+    }
     // Check legacy assets too. Repairs are part of the reviewed source, never a
     // mutation of the open document, its assets or its undo history.
     const {source:next, notices} = request.nonce
       ? await v.imageStore.d2.document(candidate, v.documentPath, 'repair')
       : {source:candidate, notices:[]};
-    if (revision !== v.live.token || base !== v.source) throw new Error('The review is stale. Inspect the canvas again.');
+    checkCurrent();
     const changed = next !== base;
     const graph = parseDocument(next), issues = analyze(graph);
     if (!changed && !issues.length) {
@@ -50,10 +72,7 @@ export class Review {
     if (changed) await v.validateSource(next);
     for (const n of graph.nodes) if (n.icon) n.imageState = v.imageStore.state(n.icon, v.documentPath);
     await v.imageStore.ready(graph.nodes);
-    if (revision !== v.live.token || base !== v.source || (request.expires && Date.now() >= request.expires)) {
-      throw new Error('The review is stale. Inspect the canvas again.');
-    }
-    this.requireIdle();
+    checkCurrent();
     const summary = request.fix ? ['Check connector routes and label spacing'] : request.operations.map(({op,id,...fields}) => {
       const name = id || `${fields.from} → ${fields.to}`;
       if (!id) { delete fields.from; delete fields.to; }

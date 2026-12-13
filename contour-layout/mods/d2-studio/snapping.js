@@ -13,13 +13,18 @@ function coordinates(box, axis) {
 }
 
 function nearestGuide(values, targets, axis, tolerance) {
-  let best = null;
+  let distance = Infinity, best = null;
+  const size = axis === "x" ? "width" : "height";
   for (const target of targets) {
-    for (const value of coordinates(target, axis)) {
-      for (const from of values) {
-        const delta = value - from;
-        if (Math.abs(delta) <= tolerance && (!best || Math.abs(delta) < Math.abs(best.delta))) {
+    const start = target[axis], half = target[size] / 2;
+    for (let k=0; k<3; k++) {
+      const value = start + k*half;
+      for (let i=0; i<values.length; i++) {
+        const delta = value - values[i], d = Math.abs(delta);
+        if (d <= tolerance && d < distance) {
           best = { delta, value };
+          if (!d) return best;
+          distance = d;
         }
       }
     }
@@ -33,9 +38,13 @@ function matchingGuides(box, targets, axes) {
     const values = coordinates(box, axis);
     const perpendicular = axis === "x" ? "y" : "x";
     const size = axis === "x" ? "height" : "width";
+    const span = axis === "x" ? "width" : "height";
     for (const target of targets) {
-      for (const value of coordinates(target, axis)) {
-        if (!values.some(from => Math.abs(from - value) < EPSILON)) continue;
+      const origin = target[axis], half = target[span] / 2;
+      for (let k=0; k<3; k++) {
+        const value = origin + k*half;
+        if (Math.abs(values[0]-value) >= EPSILON && Math.abs(values[1]-value) >= EPSILON &&
+            Math.abs(values[2]-value) >= EPSILON) continue;
         const start = Math.min(box[perpendicular], target[perpendicular]);
         const end = Math.max(box[perpendicular] + box[size], target[perpendicular] + target[size]);
         const existing = result.find(guide => guide.axis === axis && Math.abs(guide.value - value) < EPSILON);

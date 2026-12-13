@@ -45,7 +45,7 @@ function nodeContentBox(node) {
 function iconContent(node) {
   const box = nodeContentBox(node), hasLabel = !!String(node.label ?? "");
   const gap = hasLabel ? Math.min(GAP, box.height * 0.1) : 0;
-  const naturalLabelHeight = hasLabel ? measureText(node.label, textStyle(node), box.width).height : 0;
+  const naturalLabelHeight = hasLabel ? labelMetrics(node, box.width).height : 0;
   const available = box.height - gap;
   const labelHeight = Math.min(naturalLabelHeight, available - Math.min(MIN_ICON, available / 2));
   const size = Math.min(ICON, box.width, available - labelHeight);
@@ -62,7 +62,7 @@ export function nodeIconBox(node) {
 export function nodeTextBox(node) {
   if (node.container) return { x:node.x+10, y:node.y+6, width:Math.max(1,node.width-20), height:32 };
   if (node.shape === "image") {
-    const style = textStyle(node), metrics = measureText(node.label, style, node.width);
+    const style = textStyle(node), metrics = labelMetrics(node, node.width);
     const width = Math.max(node.width, style.wrap ? metrics.widest : metrics.width);
     return { x: node.x + (node.width - width) / 2, y: node.y + node.height + 8, width, height: metrics.height };
   }
@@ -169,8 +169,50 @@ export function textOverflows(node) {
   return !fits(measureText(item.label, style, box.width), box, style.wrap);
 }
 
+// Bound both caches to live objects, not arbitrary strings or zoom levels.
+// During a drag only line placement changes, never the line breaks.
+const measurements = new WeakMap(), layouts = new WeakMap();
+function matches(entry, item, style, width) {
+  return entry && entry.label === item.label && entry.width === width &&
+    entry.size === style.fontSize && entry.family === style.fontFamily &&
+    entry.bold === style.bold && entry.italic === style.italic &&
+    entry.wrap === style.wrap && entry.lineHeight === style.lineHeight;
+}
+
+function signature(item, style, width) {
+  return { label:item.label, width, size:style.fontSize, family:style.fontFamily, bold:style.bold,
+    italic:style.italic, wrap:style.wrap, lineHeight:style.lineHeight };
+}
+
+export function labelMetrics(item, width, kind = "node") {
+  const style = textStyle(item, kind);
+  let entry = measurements.get(item);
+  if (!matches(entry, item, style, width)) {
+    entry = signature(item, style, width);
+    entry.metrics = measureText(item.label, style, width);
+    measurements.set(item, entry);
+  }
+  return entry.metrics;
+}
+
 export function layoutText(item, box, kind = "node") {
-  const style = textStyle(item, kind), lines = [];
+  const style = textStyle(item, kind);
+  let entry = layouts.get(item);
+  if (!matches(entry, item, style, box.width) || entry.height !== box.height) {
+    entry = signature(item, style, box.width);
+    entry.height = box.height;
+    entry.layout = wrapLabel(item, box, kind, style);
+    layouts.set(item, entry);
+  }
+  const { lines, height, fontSize, lineHeight } = entry.layout;
+  const offset = style.verticalAlign === "top" ? 0 : style.verticalAlign === "bottom" ? box.height - height : (box.height - height) / 2;
+  return { ...style, fontSize, lineHeight, box, lines: lines.map((text, index) => ({
+    text, x: box.x, y: box.y + offset + index * lineHeight, width: box.width, height: lineHeight,
+  })), height };
+}
+
+function wrapLabel(item, box, kind, style) {
+  const lines = [];
   let metrics = measureText(item?.label, style, box.width, lines);
   // Imported or deliberately constrained geometry cannot be rewritten while
   // painting. Use the largest readable size that fits, without editing D2.
@@ -188,9 +230,8 @@ export function layoutText(item, box, kind = "node") {
     lines.length = 0;
     metrics = measureText(item?.label, style, box.width, lines);
   }
-  const { height } = metrics;
-  const offset = style.verticalAlign === "top" ? 0 : style.verticalAlign === "bottom" ? box.height - height : (box.height - height) / 2;
-  return { ...style, box, lines: lines.map((text, index) => ({ text: text.replaceAll("\t", "    "), x: box.x, y: box.y + offset + index * style.lineHeight, width: box.width, height: style.lineHeight })), height };
+  return { lines:lines.map(text => text.replaceAll("\t", "    ")), height:metrics.height,
+    fontSize:style.fontSize, lineHeight:style.lineHeight };
 }
 
 function canFit(node) {

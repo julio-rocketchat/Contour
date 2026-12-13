@@ -902,6 +902,52 @@ function cleanOrphanAnchors(source, candidates) {
   return applyEdits(source, edits);
 }
 
+// A position-only edit cannot change topology. Keep a separate, per-canvas
+// index of numeric tokens; never mutate the parser's shared source spans.
+export function positionEditor(source) {
+  const model = editable(source), slots = [], byId = new Map();
+  for (const { node, attributes } of model.nodes.values()) {
+    // Implicit parent frames depend on child positions. Negative coordinates
+    // require a document-wide rebase, including absolute routing handles.
+    if (node.container && !attributes.has("left") || node.x < 0 || node.y < 0) return null;
+    if (node.anchor || node.shape === "image" && !attributes.has("label.near")) continue;
+    const left = attributes.get("left"), top = attributes.get("top");
+    if (!left || !top || left.tokens.length !== 1 || top.tokens.length !== 1 ||
+        !left.value || !top.value || Number(left.value) !== node.x || Number(top.value) !== node.y) continue;
+    const x = { start:left.tokens[0].start, end:left.tokens[0].end };
+    const y = { start:top.tokens[0].start, end:top.tokens[0].end };
+    slots.push(x,y);
+    byId.set(node.id, { x,y });
+  }
+  slots.sort((a,b) => a.start-b.start);
+  return {
+    source,
+    move(plan) {
+      if (!plan.nodes.length || plan.edges.some(e => e.via || e.sourcePoint || e.targetPoint)) return null;
+      const dx = Math.round(plan.dx), dy = Math.round(plan.dy), edits = [];
+      for (const item of plan.nodes) {
+        const pair = byId.get(item.node.id), x = item.x + dx, y = item.y + dy;
+        if (!pair || item.split || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) return null;
+        edits.push({ ...pair.x, text:String(x) }, { ...pair.y, text:String(y) });
+      }
+      this.source = applyEdits(this.source, edits);
+      // applyEdits orders the replacements. Account for digit count changes
+      // in every later coordinate, including nodes outside this selection.
+      let delta = 0, index = 0;
+      for (const slot of slots) {
+        const edit = edits[index], prior = delta;
+        if (edit?.start === slot.start) {
+          delta += edit.text.length - (slot.end - slot.start);
+          index++;
+        } else if (!delta && !edit) break;
+        slot.start += prior;
+        slot.end += delta;
+      }
+      return this.source;
+    },
+  };
+}
+
 export function patchNode(source, id, changes) {
   return patchNodes(source, [[id, changes]]);
 }
@@ -943,10 +989,13 @@ function nodePatch(source, model, id, changes) {
 
 export function addNode(source, node) {
   const model = editable(source);
+  return append(source, nodeLines(node, model.used, model.nodes.size));
+}
+
+function nodeLines(node, used, index) {
   if (!node || typeof node !== "object") throw new Error("A node object with an ID is required.");
   const key = idText(node.id);
-  if (model.used.has(node.id)) throw new Error(`Node ${node.id} already exists or is reserved by an unsupported declaration.`);
-  const index = model.nodes.size;
+  if (used.has(node.id)) throw new Error(`Node ${node.id} already exists or is reserved by an unsupported declaration.`);
   const changes = {
     label: node.shape === "image" ? "" : node.id, shape: "rectangle", x: (index % 3) * 260 + 80, y: Math.floor(index / 3) * 180 + 80, width: 160, height: 80,
   };
@@ -958,7 +1007,7 @@ export function addNode(source, node) {
     attributes.set("label.near", "bottom-center");
   }
   const lines = [...attributes].filter(([, value]) => value !== null).map(([path, value]) => `  ${path}: ${value}`);
-  return append(source, [`${key}: {`, ...lines, `}${Object.keys(metadata).length ? ` # @d2-studio-text ${JSON.stringify(metadata)}` : ""}`]);
+  return [`${key}: {`, ...lines, `}${Object.keys(metadata).length ? ` # @d2-studio-text ${JSON.stringify(metadata)}` : ""}`];
 }
 
 export function addArrow(source, start, end, options = {}) {
@@ -981,6 +1030,10 @@ export function addArrow(source, start, end, options = {}) {
 export function connectNodes(source, sourceId, targetId, label = "", options = {}) {
   const model = editable(source);
   for (const id of [sourceId, targetId]) if (!model.nodes.has(id)) throw new Error(`Cannot connect missing or unsupported node ${id}.`);
+  return append(source, [connectionLine(sourceId, targetId, label, options)]);
+}
+
+function connectionLine(sourceId, targetId, label, options) {
   if (typeof label !== "string") throw new Error("Connection labels must be strings.");
   const { attributes, metadata } = edgeChanges(options, false);
   if (own(options, "label")) throw new Error("Pass the connection label as connectNodes' fourth argument, not in options.");
@@ -988,7 +1041,34 @@ export function connectNodes(source, sourceId, targetId, label = "", options = {
   const native = [...attributes].filter(([, value]) => value !== null);
   if (native.length) text += `${label ? "" : ":"} { ${native.map(([path, value]) => `${path}: ${value}`).join("; ")} }`;
   if (Object.keys(metadata).length) text += ` # @d2-studio ${JSON.stringify(metadata)}`;
-  return append(source, [text]);
+  return text;
+}
+
+// Explicitly placed nodes and connections need IDs, not the geometry of every
+// preceding declaration. Keep the cached document immutable until the flush.
+export function declarationWriter(source) {
+  const model = editable(source), lines = [], added = new Set();
+  function visible(name) {
+    const id = parseNodeKey(name);
+    if (added.has(id)) return id;
+    const record = model.nodes.get(id);
+    if (!record) throw new Error(`Unknown diagram ID ${JSON.stringify(name)}. Inspect the diagram for available IDs.`);
+    if (record.node.anchor) throw new Error(`Expected a visible node ID, got ${name}.`);
+    return id;
+  }
+  return {
+    add(node) {
+      const scope = parent(node.id);
+      if (scope) visible(nodeKey(scope));
+      if (added.has(node.id)) throw new Error(`Node ${node.id} already exists.`);
+      lines.push(...nodeLines(node, model.used, model.nodes.size + added.size));
+      added.add(node.id);
+    },
+    connect(from, to, label = "", options) {
+      lines.push(connectionLine(visible(from), visible(to), label, options));
+    },
+    finish() { return append(source, lines); },
+  };
 }
 
 // Reparse once for an entire diagram, including chains with shared attributes.

@@ -163,3 +163,26 @@ test('invalid operations cannot become implicit nodes, imports, declarations or 
   for (const op of bad) assert.throws(() => edit(source, { op: 'update', id: 'a', label: 'first' }, op), /Operation 2:/, JSON.stringify(op));
   assert.equal(inspectDiagram(source).nodes[0].label, 'a');
 });
+
+test('one batch preserves nested declarations, edge handles and errors across geometry edits', () => {
+  const original = '# notes\r\nroot: {left: 0; top: 0; width: 900; height: 360}\r\n';
+  const ops = [
+    {op:'add',id:'root.api',x:50,y:80},
+    {op:'add',id:'root.db',x:540,y:80},
+    {op:'connect',from:'root.api',to:'root.db',label:'primary'},
+    {op:'connect',from:'root.api',to:'root.db',label:'replica'},
+    {op:'delete',id:'(root.api -> root.db)[0]'},
+    {op:'add',id:'other',x:0,y:500},
+    {op:'connect',from:'root.api',to:'root.db',label:'new'},
+    {op:'update',id:'(root.api -> root.db)[1]',label:'kept'},
+    {op:'connect',from:'root.db',to:'other',label:'export'},
+  ];
+  const result = applyOperations(original, ops);
+  assert.ok(result.startsWith(original));
+  assert.doesNotMatch(result, /(?<!\r)\n/);
+  assert.deepEqual(inspectDiagram(result).edges.map(e=>e.label), ['kept','new','export']);
+  assert.throws(()=>edit(original,...ops,ops[0]),/Operation 10: Node .*already exists/);
+  assert.throws(()=>edit(original,ops[0],ops[2],ops[1]),/Operation 2: Unknown diagram ID/);
+  assert.throws(()=>edit(original,ops[0],{op:'add',id:'missing.child',x:1,y:2}),/Operation 2: Unknown diagram ID/);
+  assert.equal(inspectDiagram(original).counts.nodes,1);
+});

@@ -1,5 +1,5 @@
 import {
-  addNode, assertEditable, connectNodes, deleteItems, imageReferences, nodeKey, parseDocument,
+  addNode, assertEditable, declarationWriter, deleteItems, imageReferences, nodeKey, parseDocument,
   parseNodeKey, patchEdge, patchNode, validateColor,
 } from "./model.js";
 import { SEP, leaf, parent, selectedTree } from "./hierarchy.js";
@@ -247,22 +247,32 @@ function editNode(source, graph, node, fields) {
 
 function applyOne(source, operation, batch) {
   object(operation, "Operation");
-  const graph = parseDocument(source), names = indexIds(graph, batch.handles, batch.next);
   const { op, ...args } = operation;
   if (op === "add") {
     const { id, near, ...rest } = args;
     const key = parseNodeKey(id), patch = changes(rest, "node");
     const defaults = equalSides(patch.shape) ? { width: 100, height: 100 } : { width: 160, height: 80 };
     const fields = { ...defaults, ...fitNodeChanges(defaults, { label: patch.shape === "image" ? "" : leaf(key), ...patch }) };
+    if (fields.x !== undefined && fields.y !== undefined && near === undefined) {
+      batch.writer ??= declarationWriter(source);
+      batch.writer.add({id:key, ...fields});
+      return source;
+    }
+    source = flush(source, batch);
+    const graph = parseDocument(source), names = indexIds(graph, batch.handles, batch.next);
     const position = place(graph, names, key, fields, near);
     return addNode(source, { id: key, ...fields, ...position });
   }
   if (op === "connect") {
     const { from, to, ...rest } = args;
     const { label, ...options } = changes(rest, "edge");
-    return connectNodes(source, findNode(graph, names, from).id, findNode(graph, names, to).id, label, options);
+    batch.writer ??= declarationWriter(source);
+    batch.writer.connect(from, to, label, options);
+    return source;
   }
   if (!["delete", "move", "update"].includes(op)) throw new Error(`Unsupported operation: ${op}.`);
+  source = flush(source, batch);
+  const graph = parseDocument(source), names = indexIds(graph, batch.handles, batch.next);
   const { id, ...rest } = args;
   const target = names.resolve(id);
   const node = target.kind === "node" && findNode(graph, names, id);
@@ -291,17 +301,35 @@ function applyOne(source, operation, batch) {
   return patchEdge(source, target.id, fields);
 }
 
-export function applyOperations(source, operations) {
+function flush(source, batch) {
+  if (!batch.writer) return source;
+  const next = batch.writer.finish();
+  batch.writer = null;
+  assertEditable(next);
+  return next;
+}
+
+// Keep handles and uncommitted declarations private across desktop yields.
+export function* operationSteps(source, operations) {
   if (!Array.isArray(operations)) throw new Error("Expected an array of diagram operations.");
   assertEditable(source);
   const batch = { handles: [], next: new Map() };
   for (const [i, operation] of operations.entries()) {
     try {
       source = applyOne(source, operation, batch);
-      assertEditable(source);
+      if (!batch.writer) assertEditable(source);
+      if (i === operations.length - 1) source = flush(source, batch);
     } catch (error) {
       throw new Error(`Operation ${i + 1}: ${error.message.replaceAll(SEP, ".")}`);
     }
+    yield;
   }
   return source;
+}
+
+export function applyOperations(source, operations) {
+  const steps = operationSteps(source, operations);
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
 }

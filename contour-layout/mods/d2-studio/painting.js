@@ -1,10 +1,17 @@
 import { div, image, PathBuilder } from "gpui-kit";
 import { canvasFont } from "./platform.js";
-import { edgeGeometry, edgeLabelBox, primitiveBounds, routePrimitives, screenPoint, shapePrimitives } from "./geometry.js";
+import { primitiveBounds, routePrimitives, screenPoint, shapePrimitives } from "./geometry.js";
+import { edgeItem } from "./viewport.js";
 
-function paintPath(primitive, b, position, zoom, window, fill) {
+// GPUI elements belong to one render pass. Paths are immutable and can be
+// reused while panning. Retain only the last scale of each live primitive.
+const paths = new WeakMap();
+function buildPath(primitive, b, zoom, fill) {
   const builder = fill ? PathBuilder.fill() : PathBuilder.stroke(primitive.width * zoom);
-  const px = x => (x - b.x) * zoom, py = y => (y - b.y) * zoom;
+  // Filled paths have no pixel-width stroke. Native relative coordinates
+  // let the same geometry follow the element's bounds at every scale.
+  const px = x => fill && b.width ? (x-b.x)*100/b.width + "%" : (x-b.x)*zoom;
+  const py = y => fill && b.height ? (y-b.y)*100/b.height + "%" : (y-b.y)*zoom;
   for (const command of primitive.commands) {
     if (command[0] === "M") builder.move_to(px(command[1]), py(command[2]));
     else if (command[0] === "L") builder.line_to(px(command[1]), py(command[2]));
@@ -13,34 +20,60 @@ function paintPath(primitive, b, position, zoom, window, fill) {
     else builder.close();
   }
   if (!fill && primitive.dash) builder.dash_array(primitive.dash.map(length => length * zoom));
-  const path = window.paint_path(builder.build(), fill ? primitive.fill : primitive.stroke).absolute()
+  return builder.build();
+}
+
+function paintPath(primitive, b, position, zoom, window, fill) {
+  let item = paths.get(primitive);
+  if (!item) {
+    item = { bounds:b };
+    paths.set(primitive, item);
+  }
+  if (!fill && item.zoom !== zoom) {
+    item.stroke = buildPath(primitive, b, zoom, false);
+    item.zoom = zoom;
+  }
+  const geometry = fill ? item.fill ??= buildPath(primitive, b, zoom, true) : item.stroke;
+  const path = window.paint_path(geometry, fill ? primitive.fill : primitive.stroke).absolute()
     .left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom);
   return primitive.opacity == null ? path : path.opacity(primitive.opacity);
 }
 
-function paintPrimitives(primitives, camera, window) {
+function paintPrimitives(primitives, camera, window, zooming, size) {
   const result = [], zoom = camera.zoom;
   for (const primitive of primitives) {
-    const b = primitiveBounds(primitive), position = screenPoint(b, camera);
+    const b = primitive.box ?? paths.get(primitive)?.bounds ?? primitiveBounds(primitive);
+    const position = screenPoint(b, camera);
+    if (size && (position.x > size.width || position.y > size.height ||
+        position.x + b.width * zoom < 0 || position.y + b.height * zoom < 0)) continue;
     if (primitive.type === "image") {
       result.push(image(primitive.path).absolute().left(position.x).top(position.y)
         .w(b.width * zoom).h(b.height * zoom).opacity(primitive.opacity??1));
       continue;
     }
     if (primitive.type === "text") {
-      const box = div().absolute().left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom).overflow_hidden();
+      const exact = primitive.fontSize * zoom;
+      const fontSize = zooming && exact >= 1 ? Math.floor(exact) : exact;
+      const single = primitive.lines.length === 1 && primitive.height <= b.height;
+      const box = single ? null : div().absolute().left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom).overflow_hidden();
       for (const line of primitive.lines) {
-        let text = div().absolute().left((line.x - b.x) * zoom).top((line.y - b.y) * zoom)
+        if (!line.text) continue;
+        const x = (line.x - b.x) * zoom, y = (line.y - b.y) * zoom;
+        let text = div().absolute().left(single ? position.x+x : x).top(single ? position.y+y : y)
           .w(line.width * zoom).h(line.height * zoom).font_family(canvasFont(primitive.fontFamily))
-          .text_size(primitive.fontSize * zoom).line_height(primitive.lineHeight / primitive.fontSize)
+          .text_size(fontSize).line_height(primitive.lineHeight * zoom / fontSize)
           .font_weight(primitive.bold ? 700 : 400).text_color(primitive.color).whitespace_nowrap();
         if (primitive.italic) text = text.italic();
         if (primitive.textAlign === "left") text = text.text_left();
         else if (primitive.textAlign === "right") text = text.text_right();
         else text = text.text_center();
-        box.child(text.child(line.text));
+        text.child(line.text);
+        if (single) {
+          text.overflow_hidden();
+          result.push(primitive.opacity == null ? text : text.opacity(primitive.opacity));
+        } else box.child(text);
       }
-      result.push(primitive.opacity == null ? box : box.opacity(primitive.opacity));
+      if (box) result.push(primitive.opacity == null ? box : box.opacity(primitive.opacity));
       continue;
     }
     if (primitive.fill) result.push(paintPath(primitive, b, position, zoom, window, true));
@@ -49,39 +82,27 @@ function paintPrimitives(primitives, camera, window) {
   return result;
 }
 
-export function renderShape(node, camera, colors, window) {
-  return paintPrimitives(shapePrimitives(node, colors), camera, window);
-}
-
-// Pan, zoom and hover don't change world-space paths. A new graph gives us
-// new edge objects; during a gesture only geometry, offsets and ink can vary.
-const paintCache = new WeakMap();
-
-function measureEdge(edge, source, target, allNodes, geometry) {
-  const label = edge.label && !edge.editing ? edgeLabelBox(edge, source, target, allNodes, geometry) : null;
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const p of geometry.curve || geometry.route) {
-    left = Math.min(left, p.x); top = Math.min(top, p.y);
-    right = Math.max(right, p.x); bottom = Math.max(bottom, p.y);
+const shapes = new WeakMap();
+export function renderShape(node, camera, colors, window, size) {
+  // Source edits replace node objects. Gesture geometry, inline editing,
+  // loaded images, and palette previews can change without replacing them.
+  let item = shapes.get(node);
+  const asset = node.imageState?.asset, loading = node.imageState?.loading;
+  if (!item || item.x !== node.x || item.y !== node.y || item.w !== node.width || item.h !== node.height ||
+      item.editing !== node.editing || item.asset !== asset || item.loading !== loading ||
+      item.error !== node.imageState?.error || item.fill !== (node.fill ?? colors.node) || item.stroke !== (node.stroke ?? colors.stroke) ||
+      item.text !== (node.fontColor ?? colors.fg) || item.muted !== colors.muted) {
+    item = { x:node.x, y:node.y, w:node.width, h:node.height, editing:node.editing, asset, loading,
+      error:node.imageState?.error, fill:node.fill ?? colors.node, stroke:node.stroke ?? colors.stroke, text:node.fontColor ?? colors.fg,
+      muted:colors.muted, primitives:shapePrimitives(node, colors) };
+    shapes.set(node, item);
   }
-  const margin = Math.max(12, (edge.headSize ?? 10) * 2, edge.width ?? 0);
-  left -= margin; top -= margin; right += margin; bottom += margin;
-  if (label) {
-    left = Math.min(left, label.x-1); top = Math.min(top, label.y-1);
-    right = Math.max(right, label.x+label.width+1); bottom = Math.max(bottom, label.y+label.height+1);
-  }
-  return { geometry, label, left, top, right, bottom, editing: edge.editing,
-    dx: edge.labelOffset?.x, dy: edge.labelOffset?.y };
+  return paintPrimitives(item.primitives, camera, window, colors.zooming, size);
 }
 
 export function renderEdge(edge, sourceNode, targetNode, camera, colors, window, allNodes = [sourceNode, targetNode], painted = null, size = null) {
-  const geometry = edgeGeometry(edge, sourceNode, targetNode, allNodes);
-  let item = paintCache.get(edge);
-  if (item?.geometry !== geometry || item.editing !== edge.editing ||
-      item.dx !== edge.labelOffset?.x || item.dy !== edge.labelOffset?.y) {
-    item = measureEdge(edge, sourceNode, targetNode, allNodes, geometry);
-    paintCache.set(edge, item);
-  }
+  const item = edgeItem(edge, sourceNode, targetNode, allNodes);
+  const { geometry } = item;
   const { zoom, x, y } = camera;
   if (size && (item.right*zoom+x < 0 || item.bottom*zoom+y < 0 ||
       item.left*zoom+x > size.width || item.top*zoom+y > size.height)) return [];
@@ -93,5 +114,5 @@ export function renderEdge(edge, sourceNode, targetNode, camera, colors, window,
     item.stroke = stroke; item.text = text; item.border = colors.border; item.panel = colors.panel;
   }
   if (painted) painted.set(edge.id, item);
-  return paintPrimitives(item.primitives, camera, window);
+  return paintPrimitives(item.primitives, camera, window, colors.zooming, size);
 }

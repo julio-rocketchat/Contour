@@ -1,6 +1,6 @@
 import { pen } from "./themes.js";
 import { extraOutline } from "./shapes.js";
-import { layoutText, measureText, nodeIconBox, nodeTextBox, nodeTextItem, textStyle } from "./text.js";
+import { layoutText, labelMetrics, nodeIconBox, nodeTextBox, nodeTextItem, textStyle } from "./text.js";
 import { BoxIndex, labelLeg } from "./connectors.js";
 
 const EPS = 1e-8;
@@ -306,13 +306,38 @@ const routeMemo = new WeakMap();
 // can still mutate ordinary node arrays; those retain snapshot comparisons.
 const revisions = new WeakMap();
 const snapshots = new WeakMap();
-export function invalidateRoutes(nodes) { revisions.set(nodes, { token: {} }); }
+export function invalidateRoutes(nodes, moved) {
+  const state = revisions.get(nodes);
+  if (!moved || !state?.index) {
+    revisions.set(nodes, { token: {} });
+    return;
+  }
+  // Refit changed leaves only. Retain one delta: routes that skipped a
+  // revision must be recomputed rather than assuming old obstacles are safe.
+  const dirty = { left:Infinity, top:Infinity, right:-Infinity, bottom:-Infinity };
+  for (const { node, split } of moved) {
+    if (split) continue;
+    const index = state.positions.get(node), leaf = state.index.leaves[index], box = bounds(node);
+    if (!node.anchor && !node.container) {
+      dirty.left = Math.min(dirty.left, leaf.x, box.x);
+      dirty.top = Math.min(dirty.top, leaf.y, box.y);
+      dirty.right = Math.max(dirty.right, leaf.right, box.x + box.width);
+      dirty.bottom = Math.max(dirty.bottom, leaf.bottom, box.y + box.height);
+    }
+    state.index.update(index, box);
+  }
+  state.previous = state.token;
+  state.token = {};
+  state.dirty = dirty;
+}
 
 function nodeIndex(nodes) {
   const revision = revisions.get(nodes);
   if (!revision || nodes.length <= 24) return null;
   if (!revision.index) {
     revision.index = new BoxIndex(nodes, bounds);
+    revision.positions = new Map();
+    for (let i=0; i<nodes.length; i++) revision.positions.set(nodes[i], i);
     // Keep only small sets for scans when most of the document is anchors.
     const shapes = [];
     for (const node of nodes) {
@@ -452,6 +477,14 @@ function adaptiveContext(source, target, allNodes) {
   // grid for small obstacle sets, even in a document with many anchors.
   const smallSet = index && revisions.get(allNodes).smallSet;
   const local = index && !smallSet;
+  // Track every query, not just the final polyline. An obstacle leaving a
+  // search window can open a shorter route.
+  let region = local ? { left:Infinity, top:Infinity, right:-Infinity, bottom:-Infinity } : null;
+  function include(left, top, right, bottom) {
+    if (!region) return;
+    region.left = Math.min(region.left,left); region.top = Math.min(region.top,top);
+    region.right = Math.max(region.right,right); region.bottom = Math.max(region.bottom,bottom);
+  }
   const endpoints = [];
   if (source.anchor !== true) endpoints.push(source);
   if (target.anchor !== true && target.id !== source.id) endpoints.push(target);
@@ -465,6 +498,7 @@ function adaptiveContext(source, target, allNodes) {
       if (separation > EPS) gap = Math.min(gap, separation);
     }
     // At 72 units of separation the escape stub already reaches its cap.
+    include(a.x - 72, a.y - 72, a.x + a.width + 72, a.y + a.height + 72);
     if (local) index.some(a.x - 72, a.y - 72, a.x + a.width + 72, a.y + a.height + 72, i => {
       if (eligible(allNodes[i])) consider(allNodes[i]);
     });
@@ -489,10 +523,12 @@ function adaptiveContext(source, target, allNodes) {
     if (all) return all;
     const result = [];
     if (!local || left === undefined) {
+      region = null;
       // Full scans retain document order for waypoint tie breaking.
       for (const node of smallSet || allNodes) if (eligible(node)) result.push(obstacle(node));
       all = result;
     } else {
+      include(left - padding - EPS, top - padding - EPS, right + padding + EPS, bottom + padding + EPS);
       index.some(left - padding - EPS, top - padding - EPS, right + padding + EPS, bottom + padding + EPS, i => {
         const node = allNodes[i];
         if (eligible(node)) result.push(obstacle(node));
@@ -501,7 +537,7 @@ function adaptiveContext(source, target, allNodes) {
     for (const node of endpoints) result.push(obstacle(node));
     return result;
   }
-  return { clearance, boxes, local };
+  return { clearance, boxes, local, get region() { return region; } };
 }
 
 function insideBox(point, box) {
@@ -580,34 +616,52 @@ function adaptiveGeometry(edge, source, target, allNodes) {
   let route = simplify([from, ...middle, to]);
   if (route.length < 2) route = [from, to];
   else route[route.length - 1] = to;
-  return { route, curve: null, handle: via ?? routeMidpoint(route) };
+  return { route, curve: null, handle: via ?? routeMidpoint(route), region:context.region };
+}
+
+function unchangedObstacles(memo, state, nodes) {
+  if (!state) return !!memo.nodes && sameGeometry(memo.nodes, nodes);
+  if (memo.revision === state.token) return true;
+  const r = memo.region, d = state.dirty;
+  if (!r || !d || memo.revision !== state.previous) return false;
+  if (d.left <= r.right && d.right >= r.left && d.top <= r.bottom && d.bottom >= r.top) return false;
+  memo.revision = state.token;
+  return true;
+}
+
+function sameWaypoints(saved, points) {
+  if (!points?.length) return !saved;
+  if (saved?.length !== points.length) return false;
+  for (let i=0; i<points.length; i++) {
+    if (saved[i].x !== points[i].x || saved[i].y !== points[i].y) return false;
+  }
+  return true;
 }
 
 export function edgeGeometry(edge, source, target, allNodes) {
   const loop = source.id === target.id && !source.anchor;
   const mode = loop && edge.routing === "straight" ? "adaptive" : routing(edge), memo = routeMemo.get(edge);
-  const revision = revisions.get(allNodes)?.token;
+  const state = revisions.get(allNodes), revision = state?.token;
+  if (memo && memo.source === source.id && memo.target === target.id &&
+      memo.sourcePort === edge.sourcePort && memo.targetPort === edge.targetPort &&
+      memo.branch === edge.branch && memo.lane === edge.lane && memo.lanes === edge.lanes &&
+      memo.routing === mode && memo.bend === edge.bend && memo.viaX === edge.via?.x && memo.viaY === edge.via?.y &&
+      sameNodeGeometry(memo.sourceGeometry, source) && sameNodeGeometry(memo.targetGeometry, target) &&
+      sameWaypoints(memo.waypoints, edge.waypoints) &&
+      (mode !== "adaptive" || memo.waypoints || unchangedObstacles(memo, state, allNodes))) return memo;
+  let geometry;
   if (edge.waypoints?.length) {
     const a = center(source), b = center(target);
     const midX = (a.x+b.x)/2, midY = (a.y+b.y)/2;
     const points = edge.waypoints.map(p => ({x: p.x+midX, y: p.y+midY}));
     const from = edge.sourcePort ? portOn(source, edge.sourcePort) : boundaryToward(source, points[0]);
     const to = edge.targetPort ? portOn(target, edge.targetPort) : boundaryToward(target, points[points.length-1]);
-    return { route: [from, ...points, to], curve:null };
-  }
-  if (loop && !edge.sourcePort && !edge.targetPort && mode !== "curved") {
+    geometry = { route: [from, ...points, to], curve:null, waypoints:edge.waypoints.map(p=>({x:p.x,y:p.y})) };
+  } else if (loop && !edge.sourcePort && !edge.targetPort && mode !== "curved") {
     const a = portOn(source,"right"), b = portOn(source,"top");
     const corner = edge.via || {x:a.x+52,y:b.y-52};
-    return { route:[a,{x:corner.x,y:a.y},corner,{x:b.x,y:corner.y},b], curve:null, handle:corner };
-  }
-  if (memo && memo.source === source.id && memo.target === target.id &&
-      memo.sourcePort === edge.sourcePort && memo.targetPort === edge.targetPort &&
-      memo.branch === edge.branch && memo.lane === edge.lane && memo.lanes === edge.lanes &&
-      memo.routing === mode && memo.bend === edge.bend && memo.viaX === edge.via?.x && memo.viaY === edge.via?.y &&
-      sameNodeGeometry(memo.sourceGeometry, source) && sameNodeGeometry(memo.targetGeometry, target) &&
-      (mode !== "adaptive" || (revision ? memo.revision===revision : !!memo.nodes && sameGeometry(memo.nodes,allNodes)))) return memo;
-  let geometry;
-  if (mode === "curved") geometry = curvedGeometry(edge, source, target);
+    geometry = { route:[a,{x:corner.x,y:a.y},corner,{x:b.x,y:corner.y},b], curve:null, handle:corner };
+  } else if (mode === "curved") geometry = curvedGeometry(edge, source, target);
   else if (mode === "straight") {
     const a = center(source), b = center(target), coincident = Math.hypot(a.x - b.x, a.y - b.y) < EPS;
     let from = edge.sourcePort ? portOn(source, edge.sourcePort) : null;
@@ -621,7 +675,7 @@ export function edgeGeometry(edge, source, target, allNodes) {
     branch: edge.branch, lane: edge.lane, lanes: edge.lanes,
     bend: edge.bend, viaX: edge.via?.x, viaY: edge.via?.y,
     sourceGeometry: nodeSnapshot(source), targetGeometry: nodeSnapshot(target),
-    revision, nodes: mode === "adaptive" && !revision ? geometrySnapshot(allNodes) : null };
+    revision, nodes: mode === "adaptive" && !geometry.waypoints && !revision ? geometrySnapshot(allNodes) : null };
   routeMemo.set(edge, result);
   return result;
 }
@@ -848,7 +902,7 @@ function labelBox(edge, route, curved) {
     b = { x: midpoint.x + dx / 2, y: midpoint.y + dy / 2 };
   }
   const style = textStyle(edge, "edge");
-  const content = measureText(edge.label, style, 226);
+  const content = labelMetrics(edge, 226, "edge");
   const width = Math.max(36, Math.ceil(Math.max(content.widest, style.wrap ? Math.min(226, content.width) : content.width)) + 14);
   const height = Math.max(style.lineHeight, content.height) + 8;
   const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
