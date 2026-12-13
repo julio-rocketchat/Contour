@@ -3,15 +3,72 @@ import { helper } from "./platform.js";
 import { joinPath } from "./paths.js";
 import { diagramIds } from "./operations.js";
 
+// Only known CLI operations become labels. Never display client-provided text.
+const activities = new Map([
+  ['inspect', ['Inspecting canvas', 'Canvas inspection']],
+  ['select', ['Selecting objects', 'Selection']],
+  ['validate', ['Validating diagram', 'Validation']],
+  ['render', ['Rendering canvas', 'Render']],
+  ['export', ['Exporting diagram', 'Export']],
+  ['preview', ['Previewing changes', 'Preview']],
+  ['propose', ['Preparing proposal', 'Proposal']],
+]);
+
 // One private inbox per explicitly shared document. No network service, clipboard,
 // persistent document mirror or background activity while disconnected.
 export class LiveSession {
   constructor(view) {
     this.view = view;
     this.revision = 0;
+    this.running = new Map();
   }
 
   get token() { return `${this.id}:${this.view.documentVersion}:${this.revision}`; }
+
+  get activity() {
+    if (this.running.size) {
+      let latest;
+      for (const task of this.running.values()) latest = task;
+      return latest.labels[0] + (this.running.size > 1 ? ` +${this.running.size - 1}` : '');
+    }
+    return this.recent ? `Recent · ${this.recent}` : 'No recent activity';
+  }
+
+  track(request, cx) {
+    const labels = activities.get(request.activity);
+    if (!labels) return;
+    this.recentTimer?.cancel();
+    this.recent = null;
+    // Some hosts coalesce or skip removal notifications for .tmp links.
+    // Check only while this command is running, with a bound for crashed CLIs.
+    const {nonce} = request;
+    const marker = joinPath(joinPath(this.view.home, 'contour-live-' + this.id), nonce + '.tmp');
+    const deadline = Date.now() + 90000;
+    const task = {labels};
+    const check = cx => cx.spawn(async cx => {
+      const active = await readTextFile(marker);
+      if (this.running.get(nonce) !== task) return;
+      if (!active || Date.now() >= deadline) this.finish(nonce, cx);
+      else task.timer = cx.timer.after(300, check);
+    });
+    this.running.set(nonce, task);
+    task.timer = cx.timer.after(180, check);
+    cx.notify();
+  }
+
+  finish(nonce, cx) {
+    const task = this.running.get(nonce);
+    if (!task) return;
+    this.running.delete(nonce);
+    if (!this.running.size) {
+      this.recent = task.labels[1];
+      this.recentTimer = cx.timer.after(60_000, cx => {
+        this.recent = null;
+        cx.notify();
+      });
+    }
+    cx.notify();
+  }
 
   copyInstructions(cx) {
     if (!this.id) return;
@@ -73,6 +130,10 @@ My task: `);
     const id = this.id;
     if (!id) return;
     this.id = null;
+    this.recentTimer?.cancel();
+    this.recent = null;
+    for (const task of this.running.values()) task.timer.cancel();
+    this.running.clear();
     this.watch?.cancel();
     if (this.view.review.pending?.session === id) this.view.review.pending = null;
     await helper("desktop", ["live-stop", this.view.home, id]);
@@ -110,6 +171,7 @@ My task: `);
     if (v.mode !== 'diagram' || !v.loaded || v.activeMenu === 'home') throw new Error("Open Canvas mode to collaborate.");
     const ids = diagramIds({ nodes:v.allNodes, edges:v.edges });
     if (request.action === 'snapshot') {
+      this.track(request, cx);
       const {x,y,zoom} = v.camera;
       return {
         session:this.id, revision:this.token, path:v.documentPath, saved:!!v.path, dirty:v.source !== v.diskSource,

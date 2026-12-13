@@ -29,7 +29,7 @@ import { findMatches, adjacentShape } from "./manipulation.js";
 import { selectionBar, bulkInspector, contextMenu, searchBar, inspectorPanel, inspectorShell } from "./canvas-controls.js";
 import { declarationRange } from "./model.js";
 import { captureStyle, applyStyles, rememberedStyle } from "./styles.js";
-import { button, surface, scrollBoundary } from "./ui.js";
+import { button, icon, surface, scrollBoundary } from "./ui.js";
 import { theme } from "herdr";
 import { PALETTES, MONO, UI, systemPalette } from "./design.js";
 import { createMove, previewMove, moveSource, translatedNode } from "./selection.js";
@@ -2581,9 +2581,18 @@ export default class Contour extends View {
       .on_key_up((event, cx) => { if (event.key === "space") { this.spaceHeld = false; cx.notify(); } });
     if (!this.loaded && !this.capture) return root.child(div().p(16).child(this.status));
     if (this.review.pending) return root.child(this.review.render(colors));
-    if (this.live.id) root.child(h_flex().flex_none().items_center().px(10).gap(6).bg(colors.selection)
-      .child(div().flex_1().min_w(0).truncate().text_size(12).child("Live · " + this.live.id))
-      .child(button("live-stop","Stop sharing",cx=>this.live.toggle(cx),colors,{selected:true})));
+    if (this.live.id) {
+      const live = this.live, active = live.running.size > 0, activity = live.activity;
+      const bar = h_flex().flex_none().items_center().px(10).gap(8).bg(colors.panel).border_b(1).border_color(colors.border)
+        .child(div().size(6).flex_none().rounded(3).bg(colors.accent))
+        .child(div().flex_none().text_size(12).font_medium().text_color(colors.accent).tooltip("Session " + live.id).child("Live"))
+        .child(div().flex_none().w(1).h(13).mx(2).bg(colors.border))
+        .child(icon("robot", active ? colors.accent : colors.muted, 16))
+        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(active ? colors.fg : colors.muted)
+          .tooltip(activity + " · " + live.id).child(activity));
+      if (this.size.width >= 500) bar.child(div().font_family(MONO).text_size(11).text_color(colors.muted).child(live.id));
+      root.child(bar.child(button("live-stop","Stop sharing",cx=>live.toggle(cx),colors,{selected:true})));
+    }
     if (this.activeMenu==="home") return root.child(workspace(this,colors));
     if (!this.presentation && !this.focusMode) root.child(workspaceHeader(this,colors,!!props()?.overlay));
     if (this.presentation) return root.child(this.canvas(colors));

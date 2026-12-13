@@ -104,6 +104,8 @@ Keep your diagram open in Contour and work with an agent in another tab. The [Co
 
 **You decide what changes.** Compare **Before** and **After** in Contour. **Discard** keeps the original. **Apply** commits the proposal as one undo step. Normal autosave rules apply.
 
+**Agent presence.** The Live bar shows what the Contour CLI is doing, from inspecting your canvas to previewing changes and preparing a proposal. After a command finishes, its activity stays visible as **Recent** for one minute. **No recent activity** means sharing is still on, not that an agent is connected or disconnected. Hover over **Live** to see the session ID in a narrow pane.
+
 Sharing is off by default. While enabled, local programs running as you can read the entire document, including unsaved edits, paths, viewport and selection. A selection narrows the task, not access. There is no network listener, but your agent may send content to its provider. Click **Stop sharing** or switch documents to disconnect. If you share again, copy fresh instructions for the new session.
 
 ### With the skill

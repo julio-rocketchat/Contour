@@ -182,8 +182,15 @@ async function main(argv) {
   if (command === 'preview' && (!opts.revision || extname(opts.output ?? '').toLowerCase() !== '.png')) {
     throw new Error('Use live preview with --revision ID and -o candidate.png.');
   }
-  const state = live ? await request(opts.session, {action:'snapshot', revision:opts.revision}) : null;
-  const path = live ? state.path : resolve(args[0]);
+  if (live) {
+    return request(opts.session, {action:'snapshot', activity:command, revision:opts.revision},
+      state => runCommand(command, opts, state.path, state));
+  }
+  return runCommand(command, opts, resolve(args[0]), null);
+}
+
+async function runCommand(command, opts, path, state) {
+  const live = state !== null;
   const source = live ? state.source : command === 'create' ? '' : await readFile(path,'utf8');
   const revision = state?.revision ?? hash('sha256',source);
   if (opts.revision !== undefined && opts.revision !== revision) throw new Error('Stale revision. Inspect the document again.');
