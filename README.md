@@ -6,7 +6,7 @@
 
 Contour is a native diagramming canvas for [Herdr](https://herdr.dev/) on macOS, Linux and Windows. Draw visually, edit the underlying D2, and share diagrams as plain-text files you can version, review and render anywhere.
 
-[Install](#install) · [Try an example](examples/delivery.d2) · [Watch the short tour](assets/tour.webp) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
+[Install](#install) · [Try an example](examples/delivery.d2) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
 
 <h3 align="center">Rocket.Chat — Obsidian</h3>
 
