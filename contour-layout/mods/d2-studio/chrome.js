@@ -29,9 +29,12 @@ export function header(view,c,overlay) {
     group.child(div().w(1).h(17).bg(c.border).mx(5));
     add("play","Present",cx=>view.present(cx));
   }
+  if (canvas && width >= (overlay ? 420 : 350)) {
+    add("robot","Live collaboration",cx=>view.toggleMenu("agents",cx),view.activeMenu==="agents" || !!view.live.id);
+  }
   add(dirty||!view.path?"save":"check",(view.status || "Save")+" · ⌘S",cx=>cx.spawn(async cx=>view.save(cx)),dirty);
   if (canvas) group.child(button("export-menu",view.exporting?"Exporting…":"Export",cx=>view.toggleMenu("export",cx),c,
-    {icon:"export",iconOnly:small,selected:view.activeMenu==="export",ink:c.fg,tooltip:"Export and share"}).bg(c.raised).flex_none());
+    {icon:"export",iconOnly:small||(overlay&&width<910),selected:view.activeMenu==="export",ink:c.fg,tooltip:"Export and share"}).bg(c.raised).flex_none());
   if (overlay) add("close","Close Contour",cx=>view.requestClose(cx));
   return bar.child(group);
 }

@@ -11,7 +11,7 @@ Keep D2 editable. Match the user's intent, visual language and layout. If they a
 
 For every creation, visual edit or design review, apply these steps without waiting for style instructions. Skip the design process for purely factual inspection, file conversion or a requested unchanged export. The user's instructions and existing design take precedence.
 
-1. Establish the document and scope below. For an edit, inspect the baseline first and read [editing](design/editing.md). Preserve unrelated geometry, styles, assets and meaningful routing. For snapshots, stay within the supplied content; do not connect to a session or change files.
+1. Establish the document and scope below. For an edit, inspect the baseline first and read [editing](design/editing.md). Preserve unrelated geometry, styles, assets and meaningful routing.
 2. Read [principles](design/principles.md) and [composition](design/composition.md). Identify the reader, main path, focal point and what to omit. Pick a reference **by structure**. Open its preview image, read its notes and inspect the relevant editable D2 before composing. Borrow the reasoning, not a template.
    For a new architecture, a major restyle or an added subsystem, also compare the [checkout original](references/checkout-graphite/before.png), [first revision](references/checkout-graphite/first-pass.png) and [finished version](references/checkout-graphite/preview.png). Read [what changed](references/checkout-graphite/README.md). All three had zero validation issues. Identify what the validator missed. For a small correction, keep the current layout and apply only the relevant lesson.
 
@@ -33,11 +33,11 @@ Run `contour --help` for the installed syntax. The CLI needs Node.js 24+ and D2 
 
 - **Open canvas or draft:** Use live commands, even if a saved path exists. The file may not include unsaved edits. Never write the backing file or operate the review buttons for the user.
 - **Standalone file:** Use the file workflow below when the user requests it. Don't use it to bypass a missing live session.
-- **Snapshot only:** Review what was shared and reply with suggestions or requested D2. A snapshot is not permission to connect to other canvases.
+- **Disconnected session:** Ask the user to share again and paste fresh instructions from the robot panel. Never substitute another session or a pasted D2 copy for the shared canvas.
 
 ## Collaborate live
 
-1. Run `contour live list`. Use the session ID the user supplied, or the sole shared session. If none are available, ask them to open **Canvas**, press **Cmd+K** or **Ctrl+K** and choose **Share this canvas with local agents**. If several are available and the target is unclear, ask for the ID displayed on their canvas. Do not inspect unrelated sessions.
+1. Run `contour live list`. Use the session ID the user supplied, or the sole shared session. If none are available, ask them to open **Canvas**, click the robot next to **Present**, then choose **Share this canvas**. Alternatively, use **Cmd+K** or **Ctrl+K** and choose **Share this canvas with local agents**. If several are available and the target is unclear, ask for the ID displayed on their canvas. Do not inspect unrelated sessions.
 2. Replace `SESSION` below with the chosen ID and keep it for the whole task. Run commands sequentially. Start with `contour live inspect --session SESSION`. Note the `revision`, `selection`, `viewport`, `theme` and any `pending` review. Use `--selection` or `--id` to focus on specific objects. If the requested selection is empty, ask the user to select it. Avoid changing their selection or zoom. Request `--source` only when needed: it returns the entire D2, even with a selection.
 3. Check the current canvas. Use a fresh temporary output path and open the rendered image if your tools support it. Add `--selection` to `render` for a close-up. Distinguish existing problems from those introduced by an edit.
 

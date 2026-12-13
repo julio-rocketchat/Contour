@@ -1,7 +1,6 @@
 import {workspace,thumbnail,recentFiles,saveRecent,forgetFile,prepareGallery} from "./workspace.js";
 import { Commands } from "./commands.js";
 import {animate,mixPalette} from "./motion.js";
-import { AgentHandoff } from "./agents.js";
 import { compile } from "./cli.js";
 import { invalidateRoutes } from "./geometry.js";
 import { insertTemplate } from "./library.js";
@@ -121,7 +120,6 @@ export default class Contour extends View {
     this.componentName=InputState.new({placeholder:"Component name"});
     this.componentName.on("focus",()=>{this.textFocus="component";});
     this.componentName.on("blur",()=>{this.textFocus=null;});
-    this.handoff=new AgentHandoff(this);
     this.camera = { x: 100, y: 100, zoom: 1 };
     this.coordinateOrigin = { x: 0, y: 0 };
     this.size = { width: 1100, height: 640 };
@@ -292,9 +290,7 @@ export default class Contour extends View {
         else if (command === "duplicate") this.duplicateSelection(cx);
         else if (command === "image") cx.spawn(async cx => this.chooseImage(cx));
         else if (command === "icons") this.openIconLibrary(cx);
-        else if (["studio", "shapes"].includes(command)) this.toggleMenu(command,cx);
-        else if (command === "library") this.toggleMenu("library",cx);
-        else if (command === "agents") this.handoff.open(this,cx);
+        else if (["studio", "shapes", "library", "agents"].includes(command)) this.toggleMenu(command,cx);
         else if (command === "live") this.live.toggle(cx);
         else if (command === "check-layout") this.review.check(cx);
         else if (command === "template") insertTemplate(this,0,cx);
@@ -389,7 +385,6 @@ export default class Contour extends View {
     this.split=false;
     this.presentation=null;
     this.mode="diagram";
-    this.handoff.pending=null;
     if (this.preview.path) cx.spawn(async ()=>this.preview.clear());
     this.focusMode=false;this.revealTools=false;this.focusPanel=false;
     this.documentVersion++;
@@ -1039,7 +1034,6 @@ export default class Contour extends View {
     this.keepDraft();
     this.editor?.release();
     this.componentName.release();
-    this.handoff.request.release();
     this.searchInput.release();
     this.label?.release();
     for (const field of Object.values(this.fields)) field.release();
@@ -1254,6 +1248,7 @@ export default class Contour extends View {
   }
 
   toggleMenu(name, cx) {
+    if (name==="agents" && this.activeMenu!==name && !this.prepareSelection(cx)) return;
     this.focus.focus();
     if (this.mode === "source" && name !== "edit") this.setMode("diagram", cx);
     this.activeMenu = this.activeMenu === name ? null : name;

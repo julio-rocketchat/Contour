@@ -58,9 +58,24 @@ function appearance(view,panel,colors) {
   panel.child(button("motion","Reduce motion",cx=>view.preference("reducedMotion",!view.reducedMotion,cx),colors,{selected:view.reducedMotion}));
 }
 
+function collaboration(view,panel,colors) {
+  const live=view.live;
+  const caption=text=>div().text_size(12).text_color(colors.muted).child(text);
+  if (live.id) {
+    panel.child(caption("Paste the instructions into your agent tab, then add your task. You review each proposal here."));
+    panel.child(button("copy-live","Copy agent instructions",cx=>live.copyInstructions(cx),colors,{primary:true}));
+    panel.child(button("stop-live","Stop sharing",cx=>live.toggle(cx),colors));
+  } else {
+    panel.child(caption("Local agents can read the entire canvas, including unsaved edits. Your agent may send content to its provider."));
+    panel.child(caption("You decide which changes to apply."));
+    if (live.starting) panel.child(caption("Starting live sharing…"));
+    else panel.child(button("share-live","Share this canvas",cx=>live.toggle(cx),colors,{primary:true}));
+  }
+}
+
 export function studioPanel(view, colors) {
   const mode = view.activeMenu;
-  const titles={shapes:"Shape library",types:"Change shape",library:"Components",agents:"Agent handoff",studio:"Insert & arrange",appearance:"Appearance",themes:"Diagram themes",shortcuts:"Keyboard shortcuts"};
+  const titles={shapes:"Shape library",types:"Change shape",library:"Components",agents:"Live collaboration",studio:"Insert & arrange",appearance:"Appearance",themes:"Diagram themes",shortcuts:"Keyboard shortcuts"};
   if (!titles[mode]) return null;
   const width = Math.min(364, view.size.width - 24);
   const panel = v_flex().id("studio-panel-"+mode).w(width).max_h(Math.max(120,view.size.height-104)).overflow_y_scroll().p(14).gap(8)
@@ -84,7 +99,7 @@ export function studioPanel(view, colors) {
       panel.child(row);
     }
   }
-  else if (mode === "agents") view.handoff.panel(view,panel,colors);
+  else if (mode === "agents") collaboration(view,panel,colors);
   else if (mode === "shapes" || mode === "types") {
     const pick=(shape,cx)=>{close(cx);if(mode==="types") view.changeNode(view.inspectorId,{shape},cx);else view.setTool(shape,cx);};
     if (view.recentShapes.length) {
@@ -119,10 +134,10 @@ export function studioPanel(view, colors) {
     panel.child(action("present",view.selection.size?"Present selection":"Present diagram",cx=>view.present(cx)));
     panel.child(action("appearance","Appearance",cx=>view.toggleMenu("appearance",cx)));
     panel.child(action("themes","Diagram themes",cx=>view.toggleMenu("themes",cx)));
-    panel.child(action("agents","Ask a Herdr agent…",cx=>view.handoff.open(view,cx)));
+    panel.child(action("agents","Live collaboration…",cx=>view.toggleMenu("agents",cx)));
   }
   const popup=scrollBoundary("studio-scroll",panel).absolute().w(width);
-  if(mode==="appearance") return popup.right(12).top(12);
+  if(mode==="appearance" || mode==="agents") return popup.right(12).top(12);
   return popup.left(Math.max(12,(view.size.width-width)/2)).top(view.dock==="top"?78:16);
 }
 import { THEMES, swatch } from "./themes.js";
