@@ -94,7 +94,18 @@ def check_live():
     ops = json.dumps([{'op': 'add', 'id': 'cache', 'near': 'compile', 'label': 'Cache'},
                       {'op': 'connect', 'from': 'compile', 'to': 'cache', 'label': 'Store'}])
     proposal = ['propose', '--ops', ops, '--revision', state['revision'], '--title', 'Cache build artifacts']
+    candidate = output / 'candidate.png'
+    proposed = live('preview', '--ops', ops, '--revision', state['revision'], '-o', candidate)
+    assert proposed['changed'] and proposed['revision'] == state['revision']
+    with Image.open(candidate) as image:
+        assert image.format == 'PNG' and image.width == proposed['preview']['width']
+    untouched = live('inspect', '--source')
+    assert not untouched['pending'] and untouched['source'] == state['source'] and fixture.read_bytes() == original
+    assert untouched['selection'] == ['compile'] and untouched['revision'] == state['revision']
     assert live(*proposal)['pending']
+    blocked = profile / 'blocked.png'
+    assert 'pending' in live('preview', '--ops', ops, '--revision', state['revision'], '-o', blocked, fail=True)
+    assert not blocked.exists()
     assert live('inspect', '--source')['source'] == state['source'] and fixture.read_bytes() == original
     app('shot', output / 'review.png')
     app('do', 'd2-studio.review-discard')
@@ -106,6 +117,8 @@ def check_live():
     changed = live('inspect')
     assert changed['counts'] == {key: n + 1 for key, n in state['counts'].items()}
     assert 'changed' in live(*proposal, fail=True)
+    assert 'changed' in live('preview', '--ops', ops, '--revision', state['revision'], '-o', blocked, fail=True)
+    assert not blocked.exists()
     app('do', 'd2-studio.undo')
     wait_for(lambda: live('inspect')['revision'] != changed['revision'])
     restored = live('inspect', '--source')

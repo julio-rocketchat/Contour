@@ -1,0 +1,80 @@
+direction: right
+
+# Actions publishes an image and commits its digest. Argo CD reconciles the cluster from Git.
+
+build: "CONTINUOUS INTEGRATION" {
+  left: 5; top: 5
+  width: 1090; height: 220
+  style.border-radius: 22; style.stroke-width: 1
+  style.fill: "#F1F4F9"; style.stroke: "#B9C9DB"
+  style.font: mono; style.font-size: 16; style.font-color: "#516784"
+}
+
+build.repo: "GitHub" {
+  left: 70; top: 64
+  width: 206; height: 132
+  icon: ./icons/github.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#FFFFFF"; style.stroke: "#798495"
+  style.font: mono; style.font-size: 20; style.font-color: "#212733"
+}
+
+build.ci: "GitHub Actions" {
+  left: 434; top: 64
+  width: 232; height: 132
+  icon: ./icons/githubactions.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#FFFFFF"; style.stroke: "#558ADC"
+  style.font: mono; style.font-size: 20; style.font-color: "#212733"
+}
+
+build.registry: "Docker Hub" {
+  left: 824; top: 64
+  width: 206; height: 132
+  icon: ./icons/docker-new.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#FFFFFF"; style.stroke: "#6F9BD2"
+  style.font: mono; style.font-size: 20; style.font-color: "#212733"
+}
+
+release: "CONTINUOUS DELIVERY" {
+  left: 5; top: 315
+  width: 1090; height: 220
+  style.border-radius: 22; style.stroke-width: 1
+  style.fill: "#F1F5F1"; style.stroke: "#B9CDC3"
+  style.font: mono; style.font-size: 16; style.font-color: "#4A7264"
+}
+
+release.git: "Config repo" {
+  left: 70; top: 372
+  width: 206; height: 132
+  icon: ./icons/git-icon.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#FFFFFF"; style.stroke: "#8B9993"
+  style.font: mono; style.font-size: 20; style.font-color: "#212733"
+}
+
+release.sync: "Argo CD" {
+  left: 434; top: 372
+  width: 232; height: 132
+  icon: ./icons/argocd.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#FFFFFF"; style.stroke: "#AF765B"
+  style.font: mono; style.font-size: 20; style.font-color: "#212733"
+}
+
+release.cluster: "Kubernetes" {
+  left: 824; top: 372
+  width: 206; height: 132
+  icon: ./icons/kubernetes.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#FFFFFF"; style.stroke: "#527EBE"
+  style.font: mono; style.font-size: 20; style.font-color: "#212733"
+}
+
+build.repo -> build.ci: "Push" { style.stroke: "#5579AF"; style.stroke-width: 2; style.font: mono; style.font-size: 16; style.font-color: "#475269" } # @d2-studio {"cornerRadius":17,"headSize":9}
+build.ci -> build.registry: "Publish" { style.stroke: "#5579AF"; style.stroke-width: 2; style.font: mono; style.font-size: 16; style.font-color: "#475269" } # @d2-studio {"cornerRadius":17,"headSize":9}
+build.ci -> release.git: "Pin digest" { style.stroke: "#8E5B3D"; style.stroke-width: 2; style.font: mono; style.font-size: 16; style.font-color: "#845537" } # @d2-studio {"cornerRadius":17,"headSize":9,"waypoints":[{"x":188.5,"y":-14},{"x":-188.5,"y":-14}]}
+release.sync -> release.git: "Watch" { style.stroke: "#47836D"; style.stroke-width: 2; style.stroke-dash: 4; style.font: mono; style.font-size: 16; style.font-color: "#475269" } # @d2-studio {"cornerRadius":17,"headSize":9}
+release.sync -> release.cluster: "Sync" { style.stroke: "#47836D"; style.stroke-width: 2; style.font: mono; style.font-size: 16; style.font-color: "#475269" } # @d2-studio {"cornerRadius":17,"headSize":9}
+release.cluster -> build.registry: "Pull image" { style.stroke: "#536F95"; style.stroke-width: 2; style.stroke-dash: 4; style.font: mono; style.font-size: 16; style.font-color: "#475269" } # @d2-studio {"cornerRadius":17,"headSize":9}

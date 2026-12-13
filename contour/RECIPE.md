@@ -23,6 +23,7 @@ Draw a diagram in a Herdr tab or floating window, then share editable D2 with a 
 - Visual exports stop if the canvas omits unsupported D2. Copy source still works. Selection exports hide unselected objects without rerouting arrows around the new empty space.
 - **Check layout** in Commands reviews overlaps and routing. Compare Before and After; Apply is one undo step. The snapshot handoff in **Ask a Herdr agent** shares only the reviewed text. **Share this canvas with local agents** separately enables local access to the whole open document, including unsaved changes. Use Stop sharing to disconnect. Never enable sharing without the user's permission.
 - Optional CLI: Node.js 24+, no npm install. From Herdr’s home run `node mods/d2-studio/contour.mjs --help`. Use `live inspect` to read the viewport, selection and revision, then `live propose --revision ID --ops "@changes.json"` for canvas review. Do not write to a file open in the editor or approve your own proposal. `render` exports a diagram; `capture` opens an isolated Herdr window for a full screenshot.
+- For design guidance without a skill, use `contour design`. Compare the checkout images from `contour design graphite` to see what validation misses. For live edits, inspect `contour live preview --revision ID --ops "@changes.json" -o candidate.png` before proposing the same changes. Use the same session throughout.
 
 ## Built from
 

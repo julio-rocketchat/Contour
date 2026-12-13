@@ -1,0 +1,9 @@
+# Typography
+
+Choose the final type treatment before placing cards. Match a supplied canvas first. The references use D2 `style.font: mono` (Contour's Geist Mono slot), not an embedded font. Use `fontFamily: "mono"` in operations. Do not claim a particular installed font was used if the renderer cannot select it. If the user requires an exact face that Contour cannot reproduce, report the limitation before substituting.
+
+- Pick a hierarchy that survives fit-to-view. For compact diagrams start with 18-20 logical px for peers, 22-23 for the subject and 14-17 for actions. In a denser architecture try 20-22 for peers, 26 for the main actor, 18 for headers and 17-18 for actions, as in Checkout. Keep headings quieter than the subject. Use regular weight, size and spacing before bold.
+- Check the smallest label at the expected scale. At 59% zoom, 15 logical px is about 9 screen px before device scaling. A large PNG viewed at full resolution hides this problem. If the verb is hard to read, first recover width from card padding, shorten the phrase or reserve a better lane. Don't squeeze all text to make one caption fit.
+- Use familiar product names and short verbs. Prefer `MongoDB` to `Persistence Layer (MongoDB Database)`. Put protocol or operation on the connection rather than duplicating it inside both endpoints.
+- Size the row for its longest real label. In GitOps the center column is 26 px wider in **both** lanes to accommodate GitHub Actions. Keep row heights and baselines consistent. A deliberate two-line name is better than a clipped name or one tiny font.
+- Inspect at the destination width. If a diagram only works zoomed in, simplify the composition or split detail before shrinking text. Auto-fit is protection from clipping, not a substitute for hierarchy. Check multilingual labels, descenders, icon spacing and long connector verbs in the final render.

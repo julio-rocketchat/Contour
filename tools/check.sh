@@ -8,6 +8,9 @@ for name in contour contour-layout; do
   test -s "$name/RECIPE.md"
   test -s "$name/preview.png"
 done
+for folder in design references; do
+  diff -qr -x .DS_Store "skills/contour/$folder" "$mod/agent-design/$folder"
+done
 diff -qr -x jsconfig.json -x gpui-kit.d.ts -x .DS_Store -x __pycache__ "$mod" contour-layout/mods/d2-studio
 cmp contour-layout/preview.png contour-layout/layouts/herdr-contour.png
 cmp LICENSE "$mod/LICENSE"

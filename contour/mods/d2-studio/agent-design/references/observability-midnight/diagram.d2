@@ -1,0 +1,85 @@
+direction: right
+
+# The collector routes three telemetry signals to specialized backends. Grafana queries each backend.
+
+api: "Go API" {
+  left: 15; top: 7
+  width: 166; height: 116
+  icon: ./icons/go-type.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#102737"; style.stroke: "#316D88"
+  style.font: mono; style.font-size: 19; style.font-color: "#ACECFF"
+}
+
+worker: "Workers" {
+  left: 15; top: 186
+  width: 166; height: 116
+  icon: ./icons/python.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#1E253D"; style.stroke: "#535D89"
+  style.font: mono; style.font-size: 19; style.font-color: "#D4DAFF"
+}
+
+web: "Node.js" {
+  left: 15; top: 365
+  width: 166; height: 116
+  icon: ./icons/nodejs.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#122C2B"; style.stroke: "#326855"
+  style.font: mono; style.font-size: 19; style.font-color: "#AFECD0"
+}
+
+otel: "OpenTelemetry" {
+  left: 346; top: 168
+  width: 236; height: 152
+  icon: ./icons/opentelemetry.png
+  style.border-radius: 28; style.stroke-width: 1
+  style.fill: "#242348"; style.stroke: "#9880F2"
+  style.font: mono; style.font-size: 22; style.font-color: "#ECE4FF"
+}
+
+metrics: "Prometheus" {
+  left: 772; top: 7
+  width: 192; height: 116
+  icon: ./icons/prometheus.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#331F2D"; style.stroke: "#AD4D5C"
+  style.font: mono; style.font-size: 19; style.font-color: "#FFC6BD"
+}
+
+logs: "Loki" {
+  left: 772; top: 186
+  width: 192; height: 116
+  icon: ./icons/loki.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#322722"; style.stroke: "#A88143"
+  style.font: mono; style.font-size: 19; style.font-color: "#FFE3A0"
+}
+
+traces: "Tempo" {
+  left: 772; top: 365
+  width: 192; height: 116
+  icon: ./icons/tempo.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#2F2036"; style.stroke: "#AF668C"
+  style.font: mono; style.font-size: 19; style.font-color: "#FFD5ED"
+}
+
+dashboard: "Grafana" {
+  left: 1140; top: 172
+  width: 188; height: 144
+  icon: ./icons/grafana.png
+  style.border-radius: 28; style.stroke-width: 1
+  style.fill: "#32212A"; style.stroke: "#FC9961"
+  style.font: mono; style.font-size: 22; style.font-color: "#FFE4CE"
+}
+
+api -> otel: { style.stroke: "#6487B5"; style.stroke-width: 2; } # @d2-studio {"cornerRadius":32,"headSize":9,"waypoints":[{"x":-23,"y":-89.5},{"x":-23,"y":89.5}]}
+worker -> otel: "OTLP" { style.stroke: "#8398CF"; style.stroke-width: 2; style.font: mono; style.font-size: 16; style.font-color: "#A2B0D1" } # @d2-studio {"cornerRadius":17,"headSize":9,"labelOffset":{"x":38,"y":-2}}
+web -> otel: { style.stroke: "#6487B5"; style.stroke-width: 2; } # @d2-studio {"cornerRadius":32,"headSize":9,"waypoints":[{"x":-23,"y":89.5},{"x":-23,"y":-89.5}]}
+otel -> metrics: "Metrics" { style.stroke: "#F6807E"; style.stroke-width: 2; style.font: mono; style.font-size: 17; style.font-color: "#FFBDB9" } # @d2-studio {"cornerRadius":38,"headSize":9,"waypoints":[{"x":-202,"y":-89.5}]}
+dashboard -> metrics: { style.stroke: "#8A92BB"; style.stroke-width: 2; style.stroke-dash: 4; } # @d2-studio {"cornerRadius":37,"headSize":9,"waypoints":[{"x":183,"y":-89.5}]}
+otel -> logs: "Logs" { style.stroke: "#EFC56E"; style.stroke-width: 2; style.font: mono; style.font-size: 17; style.font-color: "#FEE3A8" } # @d2-studio {"cornerRadius":38,"headSize":9}
+dashboard -> logs: "Query" { style.stroke: "#8A92BB"; style.stroke-width: 2; style.stroke-dash: 4; style.font: mono; style.font-size: 16; style.font-color: "#BEC5E9" } # @d2-studio {"cornerRadius":37,"headSize":9}
+otel -> traces: "Traces" { style.stroke: "#E28ACA"; style.stroke-width: 2; style.font: mono; style.font-size: 17; style.font-color: "#FFB7EA" } # @d2-studio {"cornerRadius":38,"headSize":9,"waypoints":[{"x":-202,"y":89.5}]}
+dashboard -> traces: { style.stroke: "#8A92BB"; style.stroke-width: 2; style.stroke-dash: 4; } # @d2-studio {"cornerRadius":37,"headSize":9,"waypoints":[{"x":183,"y":89.5}]}

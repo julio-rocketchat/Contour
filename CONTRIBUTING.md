@@ -2,6 +2,8 @@
 
 Edit `contour/mods/d2-studio/`. It is the canonical implementation. The layout package contains a byte-identical copy so that either gallery folder installs independently. Run `bash tools/sync.sh` after editing it. The layout JSON and its preview live in `contour-layout/layouts/`.
 
+Edit agent guidance and examples under `skills/contour/design/` and `skills/contour/references/`. `tools/sync.sh` packages these resources in both mods under `agent-design/` for the offline CLI. Keep each `diagram.d2` with its local `icons/`. Render a fresh preview using the command in its notes and inspect it before replacing `preview.png`. Check permissions for every asset before distribution.
+
 ## Checks
 
 Use Node 24, D2 0.10.1, Herdr Desktop 0.1.21 and the [desktop prerequisites](README.md#install). The shell scripts require Bash; `tools/sync.sh` also requires `rsync`. On Windows use Git Bash with `rsync` on PATH for these scripts, and native PowerShell for installation. From the repository root:

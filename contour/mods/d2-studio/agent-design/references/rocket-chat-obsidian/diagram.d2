@@ -1,0 +1,99 @@
+direction: right
+
+# Example deployment: Cloudflare proxies HTTPS and secure WebSockets with TLS to the origin.
+
+clients: "CLIENTS" {
+  left: 6; top: 5
+  width: 258; height: 480
+  style.border-radius: 23; style.stroke-width: 1; style.stroke-dash: 5
+  style.fill: "#16191F"; style.stroke: "#393F4A"
+  style.font: mono; style.font-size: 14; style.font-color: "#9FA9BD"
+}
+
+clients.browser: "Web app" {
+  left: 46; top: 51
+  width: 178; height: 114
+  icon: ./icons/react.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#17272F"; style.stroke: "#365F73"
+  style.font: mono; style.font-size: 18; style.font-color: "#BCEDFC"
+}
+
+clients.desktop: "Desktop" {
+  left: 46; top: 195
+  width: 178; height: 114
+  icon: ./icons/electron-mono.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#1A222E"; style.stroke: "#41506A"
+  style.font: mono; style.font-size: 18; style.font-color: "#D6E4FF"
+}
+
+clients.mobile: "Android" {
+  left: 46; top: 339
+  width: 178; height: 114
+  icon: ./icons/android-mono.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#1B2924"; style.stroke: "#3B6150"
+  style.font: mono; style.font-size: 18; style.font-color: "#C6EAD6"
+}
+
+edge: "Cloudflare" {
+  left: 383; top: 186
+  width: 180; height: 132
+  icon: ./icons/cloudflare.png
+  style.border-radius: 22; style.stroke-width: 1
+  style.fill: "#2E231C"; style.stroke: "#A57247"
+  style.font: mono; style.font-size: 19; style.font-color: "#FFDDBB"
+}
+
+chat: "Rocket.Chat" {
+  left: 718; top: 174
+  width: 224; height: 156
+  icon: ./icons/rocket.png
+  style.border-radius: 27; style.stroke-width: 1
+  style.fill: "#361D29"; style.stroke: "#EF6788"
+  style.font: mono; style.font-size: 23; style.font-color: "#FFE2E9"
+}
+
+services: "BACKING SERVICES" {
+  left: 1046; top: 5
+  width: 258; height: 480
+  style.border-radius: 23; style.stroke-width: 1; style.stroke-dash: 5
+  style.fill: "#18191F"; style.stroke: "#3C3D48"
+  style.font: mono; style.font-size: 14; style.font-color: "#B3ADBE"
+}
+
+services.identity: "Okta" {
+  left: 1084; top: 51
+  width: 182; height: 114
+  icon: ./icons/okta.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#192337"; style.stroke: "#435F9A"
+  style.font: mono; style.font-size: 18; style.font-color: "#C6DDFF"
+}
+
+services.db: "MongoDB" {
+  left: 1084; top: 195
+  width: 182; height: 114
+  icon: ./icons/mongodb.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#172C27"; style.stroke: "#36765B"
+  style.font: mono; style.font-size: 18; style.font-color: "#BCF0D8"
+}
+
+services.files: "Amazon S3" {
+  left: 1084; top: 339
+  width: 182; height: 114
+  icon: ./icons/s3-line.png
+  style.border-radius: 18; style.stroke-width: 1
+  style.fill: "#242D1E"; style.stroke: "#576E3A"
+  style.font: mono; style.font-size: 18; style.font-color: "#E1EDC7"
+}
+
+clients.browser <-> edge: "HTTPS / WSS" { style.stroke: "#6E8DA2"; style.stroke-width: 2; style.font: mono; style.font-size: 14; style.font-color: "#B7BAC9" } # @d2-studio {"cornerRadius":17,"headSize":9,"waypoints":[{"x":169,"y":-72}],"labelOffset":{"x":20,"y":0}}
+clients.desktop <-> edge: "HTTPS / WSS" { style.stroke: "#8499B5"; style.stroke-width: 2; style.font: mono; style.font-size: 14; style.font-color: "#B7BAC9" } # @d2-studio {"cornerRadius":17,"headSize":9,"labelOffset":{"x":20,"y":0}}
+clients.mobile <-> edge: "HTTPS / WSS" { style.stroke: "#6E8DA2"; style.stroke-width: 2; style.font: mono; style.font-size: 14; style.font-color: "#B7BAC9" } # @d2-studio {"cornerRadius":17,"headSize":9,"waypoints":[{"x":169,"y":72}],"labelOffset":{"x":20,"y":0}}
+edge <-> chat: "HTTPS / WSS" { style.stroke: "#F0A772"; style.stroke-width: 2; style.font: mono; style.font-size: 16; style.font-color: "#FFD4AF" } # @d2-studio {"cornerRadius":17,"headSize":10}
+chat -> services.identity: "SSO" { style.stroke: "#749BED"; style.stroke-width: 2; style.font: mono; style.font-size: 14; style.font-color: "#B0C9FF" } # @d2-studio {"cornerRadius":17,"headSize":9,"waypoints":[{"x":-172.5,"y":-72}]}
+chat -> services.db: "Messages" { style.stroke: "#63C79D"; style.stroke-width: 2; style.font: mono; style.font-size: 14; style.font-color: "#9AE7C4" } # @d2-studio {"cornerRadius":17,"headSize":9}
+chat -> services.files: "Uploads" { style.stroke: "#9EBA74"; style.stroke-width: 2; style.font: mono; style.font-size: 14; style.font-color: "#BDD999" } # @d2-studio {"cornerRadius":17,"headSize":9,"waypoints":[{"x":-172.5,"y":72}]}

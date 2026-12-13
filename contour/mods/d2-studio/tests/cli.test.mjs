@@ -57,3 +57,31 @@ test('valid D2 with omitted content fails visual validation without touching the
   assert.ok(report.issues.some(issue => issue.kind === 'incomplete-render' && /service/.test(issue.message)));
   assert.equal(readFileSync(file, 'utf8'), source);
 });
+
+test('offline design references resolve outside the working directory and keep their local images', t => {
+  const {cli} = board(t);
+  const index = cli(['design']);
+  const examples = {obsidian:'Rocket.Chat', paper:'Argo CD', midnight:'OpenTelemetry', graphite:'Checkout API'};
+  for (const [theme, actor] of Object.entries(examples)) {
+    const ref = cli(['design', theme]);
+    assert.ok(readFileSync(ref.source,'utf8').includes(actor));
+    const stages = (theme === 'graphite' ? [ref.before, ref.firstPass, ref.image] : [ref.image]).map(path => readFileSync(path));
+    for (const [i, stage] of stages.entries()) {
+      assert.equal(stage.toString('ascii',1,4),'PNG');
+      assert.ok(!stages.slice(0,i).some(earlier => stage.equals(earlier)), 'Expected distinct stages of the redesign');
+    }
+    assert.equal(cli(['validate',ref.source,'--visual']).valid, true);
+  }
+  assert.ok(index.topics.includes('quality-review'));
+  assert.match(cli(['design','../contour.mjs'],1).error,/design topic/);
+  assert.match(cli(['design','paper','midnight'],1).error,/design topic/);
+});
+
+test('live previews require an inspected revision and a separate PNG destination', t => {
+  const {cli,file} = board(t);
+  writeFileSync(file, 'a -> b');
+  for (const args of [['-o','image.png'],['--revision','r'],['--revision','r','-o',file]]) {
+    assert.match(cli(['live','preview','--fix',...args],1).error,/revision.*png/);
+  }
+  assert.equal(readFileSync(file,'utf8'),'a -> b');
+});

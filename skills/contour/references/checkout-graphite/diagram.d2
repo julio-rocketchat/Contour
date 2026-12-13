@@ -1,0 +1,273 @@
+vars: {
+  d2-config: {
+    layout-engine: tala
+  }
+}
+
+shopper: {
+  label: "Shopper"
+  shape: rectangle
+  left: 14
+  top: 10
+  width: 180
+  height: 106
+  style.font: "mono"
+  style.fill: "#242933"
+  style.stroke: "#596477"
+  style.font-color: "#EEF2FA"
+  style.font-size: 21
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+cloudflare: {
+  label: "Cloudflare"
+  shape: rectangle
+  left: 14
+  top: 163
+  width: 180
+  height: 116
+  style.font: "mono"
+  style.fill: "#33261D"
+  style.stroke: "#A77345"
+  style.font-color: "#FFE2C2"
+  style.font-size: 21
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+stripe: {
+  label: "Stripe"
+  shape: rectangle
+  left: 14
+  top: 566
+  width: 180
+  height: 120
+  style.font: "mono"
+  style.fill: "#292443"
+  style.stroke: "#877AE2"
+  style.font-color: "#E0DBFF"
+  style.font-size: 21
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+cluster: {
+  label: ""
+  shape: rectangle
+  left: 336
+  top: 10
+  width: 336
+  height: 718
+  style.font: "mono"
+  style.fill: "#1B2230"
+  style.stroke: "#415471"
+  style.font-color: "#A7C6F8"
+  style.font-size: 15
+  style.stroke-width: 1
+  style.border-radius: 28
+}
+cluster.header: {
+  label: "KUBERNETES"
+  shape: rectangle
+  left: 387
+  top: 26
+  width: 234
+  height: 108
+  icon: "./icons/kubernetes.svg"
+  style.font: "mono"
+  style.fill: "#1B2230"
+  style.stroke: "#1B2230"
+  style.font-color: "#B4CCEF"
+  style.font-size: 18
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+cluster.storefront: {
+  label: "Storefront"
+  shape: rectangle
+  left: 382
+  top: 163
+  width: 244
+  height: 116
+  style.font: "mono"
+  style.fill: "#21334E"
+  style.stroke: "#527EB7"
+  style.font-color: "#E2EDFF"
+  style.font-size: 22
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+cluster.checkout: {
+  label: "Checkout API"
+  shape: rectangle
+  left: 369
+  top: 343
+  width: 270
+  height: 144
+  style.font: "mono"
+  style.fill: "#234677"
+  style.stroke: "#8CBEFF"
+  style.font-color: "#F5F9FF"
+  style.font-size: 26
+  style.stroke-width: 2
+  style.border-radius: 26
+}
+cluster.fulfillment: {
+  label: "Fulfillment worker"
+  shape: rectangle
+  left: 368
+  top: 566
+  width: 272
+  height: 120
+  style.font: "mono"
+  style.fill: "#21334E"
+  style.stroke: "#527EB7"
+  style.font-color: "#E2EDFF"
+  style.font-size: 20
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+redis: {
+  label: "Redis"
+  shape: rectangle
+  left: 814
+  top: 163
+  width: 198
+  height: 116
+  style.font: "mono"
+  style.fill: "#321F25"
+  style.stroke: "#AD5356"
+  style.font-color: "#FFCAC7"
+  style.font-size: 21
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+postgres: {
+  label: "PostgreSQL"
+  shape: rectangle
+  left: 814
+  top: 355
+  width: 198
+  height: 120
+  style.font: "mono"
+  style.fill: "#192E38"
+  style.stroke: "#508597"
+  style.font-color: "#C3E8F7"
+  style.font-size: 21
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+kafka: {
+  label: "Kafka"
+  shape: rectangle
+  left: 814
+  top: 566
+  width: 198
+  height: 120
+  style.font: "mono"
+  style.fill: "#322A1D"
+  style.stroke: "#AF894B"
+  style.font-color: "#FFE4A9"
+  style.font-size: 21
+  style.stroke-width: 1
+  style.border-radius: 20
+}
+shopper -> cloudflare: "HTTPS" { style.font: "mono"; style.stroke: "#E9A76C"; style.font-color: "#FFD8B6"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"cornerRadius":22,"labelOffset":{"x":0,"y":0}}
+cloudflare -> cluster.storefront: "Proxy HTTPS" { style.font: "mono"; style.stroke: "#E9A76C"; style.font-color: "#FFD8B6"; style.font-size: 17; style.stroke-width: 2 } # @d2-studio {"labelOffset":{"x":-22,"y":0},"cornerRadius":22,"sourcePort":"right","targetPort":"left"}
+cluster.storefront -> redis: "Cache carts" { style.font: "mono"; style.stroke: "#E7827B"; style.font-color: "#FFB6AE"; style.font-size: 17; style.stroke-width: 2 } # @d2-studio {"labelOffset":{"x":21,"y":0},"cornerRadius":22}
+cluster.storefront -> cluster.checkout: "Place order" { style.font: "mono"; style.stroke: "#92BCFA"; style.font-color: "#C3DCFF"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"cornerRadius":22,"labelOffset":{"x":0,"y":0}}
+cluster.checkout -> stripe: "Charge card" { style.font: "mono"; style.stroke: "#AC9CFA"; style.font-color: "#D8D0FF"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"labelOffset":{"x":-25,"y":0},"cornerRadius":22,"waypoints":[{"x":68,"y":-131.5},{"x":-200,"y":-131.5}],"sourcePort":null,"targetPort":"top"}
+cluster.checkout -> postgres: "Save order" { style.font: "mono"; style.stroke: "#70BCD8"; style.font-color: "#A7DDF5"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"labelOffset":{"x":18,"y":0},"cornerRadius":22}
+cluster.checkout -> kafka: "Publish OrderPaid" { style.font: "mono"; style.stroke: "#DDB673"; style.font-color: "#FFE1A8"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"cornerRadius":18,"waypoints":[{"x":-204.5,"y":8.5},{"x":204.5,"y":8.5}],"labelOffset":{"x":80,"y":1}}
+kafka -> cluster.fulfillment: "OrderPaid" { style.font: "mono"; style.stroke: "#DDB673"; style.font-color: "#FFE1A8"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"labelOffset":{"x":18,"y":0},"cornerRadius":22}
+stripe -> cluster.checkout: "Payment\nwebhook" {
+  style.stroke-dash: 4
+ style.font: "mono"; style.stroke: "#AC9CFA"; style.font-color: "#D8D0FF"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"cornerRadius":22,"waypoints":[{"x":-10,"y":105.5},{"x":-10,"y":-79.5},{"x":64,"y":-79.5}],"labelOffset":{"x":-150,"y":-24},"targetPort":null}
+
+cluster -> observe.otel: "Telemetry · OTLP" { style.font: "mono"; style.stroke: "#A6A1F1"; style.font-color: "#DAD6FF"; style.font-size: 18; style.stroke-width: 2 } # @d2-studio {"cornerRadius":24,"waypoints":[{"x":-363,"y":284.5},{"x":363,"y":284.5}],"labelOffset":{"x":-8,"y":-1},"sourcePort":"bottom","targetPort":"bottom"}
+observe.otel -> observe.telemetry: "Metrics, logs, traces" { style.font: "mono"; style.stroke: "#A6A1F1"; style.font-color: "#DAD6FF"; style.font-size: 17; style.stroke-width: 2 } # @d2-studio {"cornerRadius":22,"labelOffset":{"x":-124,"y":0},"labelPlate":true}
+observe.grafana -> observe.telemetry: "Query" { style.font: "mono"; style.stroke: "#ADBBD0"; style.font-color: "#D0DBEF"; style.font-size: 18; style.stroke-width: 2; style.stroke-dash: 4 } # @d2-studio {"cornerRadius":22,"labelOffset":{"x":0,"y":0}}
+cluster.storefront.icon: "./icons/storefront.svg"
+cluster.checkout.icon: "./icons/checkout.svg"
+cluster.fulfillment.icon: "./icons/fulfillment.svg"
+shopper.icon: "./icons/shopper.svg"
+cloudflare.icon: "./icons/cloudflare.png"
+stripe.icon: "./icons/stripe.png"
+redis.icon: "./icons/redis-original.png"
+postgres.icon: "./icons/pg-original.png"
+kafka.icon: "./icons/apachekafka.png"
+observe: {
+  label: ""
+  shape: rectangle
+  left: 1080
+  top: 10
+  width: 300
+  height: 718
+  style.font: "mono"
+  style.stroke-width: 1
+  style.border-radius: 28
+  style.fill: "#21212F"
+  style.stroke: "#514B72"
+}
+observe.header: {
+  label: "OBSERVABILITY"
+  shape: rectangle
+  left: 1110
+  top: 26
+  width: 240
+  height: 108
+  style.font: "mono"
+  style.stroke-width: 1
+  style.border-radius: 20
+  style.fill: "#21212F"
+  style.stroke: "#21212F"
+  style.font-color: "#C5BFF6"
+  style.font-size: 18
+  icon: "./icons/observe.svg"
+}
+observe.grafana: {
+  label: "Grafana"
+  shape: rectangle
+  left: 1117
+  top: 163
+  width: 226
+  height: 116
+  style.font: "mono"
+  style.stroke-width: 1
+  style.border-radius: 20
+  icon: "./icons/grafana.png"
+  style.font-size: 21
+  style.fill: "#37251F"
+  style.stroke: "#B67242"
+  style.font-color: "#FFE0BE"
+}
+observe.telemetry: {
+  label: "Telemetry storage"
+  shape: rectangle
+  left: 1105
+  top: 355
+  width: 250
+  height: 120
+  style.font: "mono"
+  style.stroke-width: 1
+  style.border-radius: 20
+  icon: "./icons/telemetry.svg"
+  style.font-size: 20
+  style.fill: "#192F2F"
+  style.stroke: "#4D9487"
+  style.font-color: "#BCF0DE"
+}
+observe.otel: {
+  label: "OpenTelemetry\nCollector"
+  shape: rectangle
+  left: 1105
+  top: 558
+  width: 250
+  height: 136
+  style.font: "mono"
+  style.stroke-width: 1
+  style.border-radius: 20
+  icon: "./icons/opentelemetry.svg"
+  style.font-size: 20
+  style.fill: "#2A274D"
+  style.stroke: "#9085D9"
+  style.font-color: "#E5DFFF"
+}

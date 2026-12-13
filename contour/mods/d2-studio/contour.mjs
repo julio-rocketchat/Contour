@@ -16,6 +16,7 @@ import { searchIcons, placeIcon } from './icons.mjs';
 
 const help = `Contour | plain D2 files and opt-in live canvas reviews
 
+  contour design [TOPIC | obsidian | paper | midnight | graphite]    Offline guides, images and editable D2
   contour inspect FILE [--id ID ...] [--source]
   contour validate FILE [--visual]
   contour create FILE --ops JSON
@@ -30,10 +31,13 @@ const help = `Contour | plain D2 files and opt-in live canvas reviews
   contour live select --id ID [--id ID ...] [--fit]
   contour live validate [--visual]
   contour live render|export [-o PATH] [--selection]
+  contour live preview (--ops JSON | --fix [--selection]) --revision ID -o candidate.png
   contour live propose (--ops JSON | --fix [--selection]) [--title TEXT] [--revision ID]
 
 Choose Share this canvas with local agents in Contour. Use --session ID if several
 are shared. Proposals stay in review until you apply or discard them in Contour.
+For diagram work, start with contour design. Open the nearest reference image,
+preserve the existing layout and inspect a rendered candidate before proposing.
 
 JSON: an array, @file.json or - for stdin. Use public IDs returned by inspect.
   [{"op":"add","id":"db","near":"api","shape":"cylinder","icon":"security:database"},
@@ -53,8 +57,8 @@ const imageOptions = 'output theme paper scale';
 const commands = {
   inspect:'source id', validate:'visual', create:'ops theme', edit:'ops fix id write output preview theme revision',
   render:`${imageOptions} format id transparent padding`, export:`${imageOptions} format id transparent padding`,
-  capture:imageOptions, icons:'pack category limit offset', list:'', select:'id fit revision',
-  propose:'ops fix id title revision'
+  capture:imageOptions, icons:'pack category limit offset', list:'', select:'id fit revision', design:'',
+  preview:'ops fix id revision output', propose:'ops fix id title revision'
 };
 const flags = new Set(['source','selection','fit','visual','fix','transparent','write']);
 function options(argv, command, live) {
@@ -132,21 +136,51 @@ async function draw(command, source, path, ids, opts) {
   return renderDiagram({source,path,ids,output,format,theme,colors:opts.colors,scale,paper,padding,strength,background:!opts.transparent});
 }
 
+async function designGuide(args) {
+  const root = join(import.meta.dirname, 'agent-design');
+  const topics = ['principles','composition','typography','colors','iconography','connectors','editing','quality-review'];
+  const references = {
+    obsidian:'rocket-chat-obsidian', paper:'gitops-paper', midnight:'observability-midnight', graphite:'checkout-graphite'
+  };
+  const [topic = 'principles'] = args;
+  if (args.length > 1 || !(topics.includes(topic) || Object.hasOwn(references,topic))) {
+    throw new Error(`Choose one design topic: ${[...topics,...Object.keys(references)].join(', ')}.`);
+  }
+  if (topics.includes(topic)) {
+    const path = join(root, 'design', topic + '.md');
+    return { topic, topics, references, path, guide:await readFile(path, 'utf8') };
+  }
+  const folder = join(root, 'references', references[topic]);
+  const image = join(folder, 'preview.png'), source = join(folder, 'diagram.d2');
+  const path = join(folder, 'README.md');
+  await Promise.all([access(image), access(source)]);
+  const comparison = {};
+  for (const [key, file] of [['before','before.png'], ['firstPass','first-pass.png']]) {
+    const example = join(folder, file);
+    if (existsSync(example)) comparison[key] = example;
+  }
+  return { theme:topic, image, source, path, ...comparison, guide:await readFile(path, 'utf8') };
+}
+
 async function main(argv) {
   if (!argv.length || argv.includes('--help') || argv.includes('-h') || argv[0]==='help') return help;
   const live = argv[0] === 'live';
   if (live) argv.shift();
   const command = argv.shift();
-  if (!Object.hasOwn(commands,command) || (live ? !['inspect','render','export','validate','propose','select','list'].includes(command) : ['select','propose','list'].includes(command))) {
+  if (!Object.hasOwn(commands,command) || (live ? !['inspect','render','export','validate','preview','propose','select','list'].includes(command) : ['select','preview','propose','list'].includes(command))) {
     throw new Error('Unknown command. Run contour --help.');
   }
   const {values:opts,positionals:args} = options(argv,command,live);
+  if (command === 'design') return designGuide(args);
   if (command === 'icons') {
     if (args.shift() !== 'search') throw new Error('Use contour icons search QUERY.');
     return searchIcons(args.join(' '), opts);
   }
   if (args.length !== (live ? 0 : 1)) throw new Error(live?'Live commands take no file.':'Specify one D2 file.');
   if (command === 'list') return {sessions:await sessions()};
+  if (command === 'preview' && (!opts.revision || extname(opts.output ?? '').toLowerCase() !== '.png')) {
+    throw new Error('Use live preview with --revision ID and -o candidate.png.');
+  }
   const state = live ? await request(opts.session, {action:'snapshot', revision:opts.revision}) : null;
   const path = live ? state.path : resolve(args[0]);
   const source = live ? state.source : command === 'create' ? '' : await readFile(path,'utf8');
@@ -155,6 +189,7 @@ async function main(argv) {
   const ids = opts.selection ? state.selection : opts.id;
   if (opts.selection && !ids.length) throw new Error('Nothing is selected.');
   if (live) {
+    if (command === 'preview' && state.pending) throw new Error('Finish the pending review before previewing another change.');
     if (opts.theme === undefined) opts.colors = state.colors;
     opts.theme ??= state.theme;
     opts.paper ??= state.paper;
@@ -182,15 +217,19 @@ async function main(argv) {
   }
   if (opts.fix && opts.ops || ids && !opts.fix) throw new Error('Choose --ops or --fix. A selection narrows --fix only.');
   if (opts.write && opts.output) throw new Error('Use either --write or --output.');
-  const target = opts.output ? resolve(opts.output) : path;
+  const target = !live && opts.output ? resolve(opts.output) : path;
   if (extname(target).toLowerCase() !== '.d2') throw new Error('Use a .d2 destination.');
   if (dirname(target) !== dirname(path)) throw new Error('Keep a copy beside its source to preserve asset paths.');
   assertEditable(source);
   const operations = opts.fix ? undefined : await readOps(opts.ops,target,opts.theme);
-  if (live) return request(state.session,{action:'propose',revision,operations,fix:opts.fix,ids,title:opts.title});
+  if (command === 'propose') return request(state.session,{action:'propose',revision,operations,fix:opts.fix,ids,title:opts.title});
   const next = opts.fix ? improve(source,ids) : applyOperations(source,operations);
-  validate(next,target);
+  validate(next,target,live && !state.saved);
   const result = {path:target, revision, changed:source!==next, issues:await diagnostics(next,target)};
+  if (command === 'preview') {
+    result.preview = await draw('render',next,target,undefined,opts);
+    return result;
+  }
   if (opts.preview) result.preview = await draw('render',next,target,undefined,{output:opts.preview,theme:opts.theme});
   if (command==='create' || opts.output || opts.write) {
     if (!opts.write || result.changed) await publish(target,next,opts.write ? source : undefined);
