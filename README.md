@@ -4,7 +4,7 @@
 
 <p align="center"><strong>Draw in Herdr. Share editable D2.</strong></p>
 
-Move a service, drag an arrow label or change a line of source. Contour is a native canvas for [Herdr](https://herdr.dev/) on macOS. Your diagram is a text file you can diff, review and render outside the app.
+Move a service, drag an arrow label or change a line of source. Contour is a native canvas for [Herdr](https://herdr.dev/) on macOS, Linux and Windows. Your diagram is a text file you can diff, review and render outside the app.
 
 ![Contour showing a delivery pipeline](contour/preview.png)
 
@@ -12,7 +12,15 @@ Move a service, drag an arrow label or change a line of source. Contour is a nat
 
 ## Install
 
-Use Herdr for macOS (tested with **0.1.21**), [D2](https://d2lang.com/tour/install/) (tested with **0.10.1**) and Apple’s Command Line Tools for Swift and Python 3. No Node installation or API key is needed to draw. Install missing tools with `brew install d2` and `xcode-select --install`, then restart Herdr with `d2` on its PATH.
+Install [Herdr Desktop](https://herdr.dev/download/) and [D2](https://d2lang.com/tour/install/). Make sure `herdr-app` and `d2` are on PATH, then restart Herdr. No Node installation or API key is needed to draw.
+
+| Desktop | Requirements |
+| --- | --- |
+| macOS, Apple silicon | Apple Command Line Tools (`xcode-select --install`); `brew install d2` if needed. No extra Python packages. |
+| Linux, x64 or arm64 | Python 3.12 with `venv`, Liberation Sans, and `wl-clipboard` on Wayland or `xclip` on X11 for image paste. Use a glibc distribution with Vulkan support. |
+| Windows, x64 | Native Herdr, Python 3.12 x64 and D2 for Windows. Run the installer in PowerShell, not inside WSL. |
+
+On Linux and Windows, setup downloads [pinned wheels](contour/mods/d2-studio/requirements.txt) into `contour-runtime` under Herdr’s home. It does not change your system Python. When copying the gallery folder yourself, run `mods/d2-studio/setup_runtime.py` once with Python 3.12.
 
 **Keep your layout.** Give your agent in Herdr this line:
 
@@ -33,14 +41,18 @@ Both packages ship the same mod. Install **one**, not two. The folder name `d2-s
 <details>
 <summary>Install manually, update or remove</summary>
 
-Review the code before running it. The installer checks dependencies, runs Herdr’s native check and copies only the mod and optional layout. It respects `HERDR_APP_HOME`, refuses to replace a different mod or an existing layout, and does not change your active layout or key bindings.
+Review the code before running it. The installer checks dependencies and runs Herdr’s native check before installing. It respects `HERDR_APP_HOME`, refuses to replace a different mod or an existing layout, and does not change your active layout or key bindings.
 
 ```sh
 git clone https://github.com/julio-rocketchat/Contour.git
 cd Contour
-bash install.sh             # standalone
-# OR: bash install.sh --layout
+# macOS or Linux
+bash install.sh
+# Windows (PowerShell)
+py -3.12 install.py
 ```
+
+Append `--layout` to the install command to add the terminal layout.
 
 For the layout run `herdr-app do layout.switch --name herdr-contour`. Use the layout picker to switch back. To update, save your work, close Contour, switch away from the layout and back up your installed mod and layout files outside Herdr’s home before installing a newer checkout. To remove, move `mods/d2-studio/` and, if installed, `layouts/herdr-contour.json` and `layouts/herdr-contour.png` out of Herdr’s home. Keep your data directory, drawings and associated assets.
 
@@ -48,8 +60,8 @@ For the layout run `herdr-app do layout.switch --name herdr-contour`. Use the la
 
 ## Draw, review, share
 
-1. Click the Terrain mark to choose a template or open [an example](examples/). Click the title to rename. Drafts are local; press **⌘S** to create a file. Canvas edits to a saved file can autosave, so work on a copy when experimenting.
-2. Press **R** for a box, **A** for a connector, **V** to select. Drag an arrow label to position it. **⌘K** finds actions and objects. **Split** shows source beside a D2-rendered preview.
+1. Click the Terrain mark to choose a template or open [an example](examples/). Click the title to rename. Drafts are local; press **⌘S** (macOS) or **Ctrl+S** (Linux and Windows) to create a file. Canvas edits to a saved file can autosave, so work on a copy when experimenting.
+2. Press **R** for a box, **A** for a connector, **V** to select. Drag an arrow label to position it. **⌘K** or **Ctrl+K** finds actions and objects. **Split** shows source beside a D2-rendered preview.
 3. Choose **Export → Copy source** for the editable original, including canvas positions and editor comments. To use stock Dagre or ELK, choose **Copy portable** or **D2 · Auto layout**. These drop editor positioning and route hints; the layout may change. Pinned D2 coordinates require TALA for external rendering. Include adjacent image assets when sharing a file.
 4. Export SVG, PNG or PDF for a fixed visual. To ask an installed agent for feedback, review the exact D2 snapshot before sending it to a new tab.
 
@@ -59,7 +71,7 @@ Contour isn’t a full visual editor for every D2 construct. Use source mode for
 
 ## Local data and permissions
 
-Diagrams, local drafts, preferences, recent paths and image caches stay on your machine unless you share them. Contour reads and writes files, reads pasted images, uses the clipboard and runs D2, shell utilities, Python and Swift helpers locally. The mod does not need a hosted service. Sending a snapshot to an agent is optional; that agent’s settings determine where the text goes. [Recipe and runtime details](contour/RECIPE.md).
+Diagrams, local drafts, preferences, recent paths and image caches stay on your machine unless you share them. Contour reads and writes files, reads pasted images, uses the clipboard and runs D2 and local Python helpers. On macOS, image handling, export and file moves use Swift. The mod does not need a hosted service. Sending a snapshot to an agent is optional; that agent’s settings determine where the text goes. [Recipe and runtime details](contour/RECIPE.md).
 
 ## License
 

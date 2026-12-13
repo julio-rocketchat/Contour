@@ -1,4 +1,6 @@
-import { exec, readTextFile } from "herdr";
+import { readTextFile } from "herdr";
+import { helper } from "./platform.js";
+import { isAbsolutePath, normalizePath } from "./paths.js";
 
 const FAVORITES_KEY = "iconLibrary:favorites:v1";
 const RECENTS_KEY = "iconLibrary:recents:v1";
@@ -27,6 +29,7 @@ function storedIds(key, maximum) {
 
 function pagePath(home, path) {
   const root = `${home}/data/d2-studio-icon-packs/`;
+  if (typeof path === "string") path = normalizePath(path);
   if (typeof path !== "string" || !path.startsWith(root) || path.slice(root.length).split("/").some(part => !part || part === "." || part === "..")) {
     throw new Error("Invalid icon-library metadata path.");
   }
@@ -66,13 +69,11 @@ export class IconLibrary {
   }
 
   async _command(action, value) {
-    const args = [`${this.home}/mods/d2-studio/icon-packs.py`, action, this.home];
+    const args = [action, this.home];
     if (value !== undefined) args.push(value);
-    const result = await exec("/usr/bin/python3", args, { timeout: 600000 });
-    if (result.code !== 0) throw new Error(result.stderr.trim() || "Could not prepare the local icon library.");
-    const descriptor = JSON.parse(result.stdout);
-    if (typeof descriptor.home !== "string" || !descriptor.home.startsWith("/")) throw new Error("Invalid canonical icon-library home.");
-    this.home = descriptor.home;
+    const descriptor = JSON.parse(await helper("icon-packs", args, 600000));
+    if (!isAbsolutePath(descriptor.home)) throw new Error("Invalid canonical icon-library home.");
+    this.home = normalizePath(descriptor.home);
     return descriptor;
   }
 

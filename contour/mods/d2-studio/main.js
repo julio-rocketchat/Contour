@@ -11,7 +11,9 @@ import { paperLines, paperWeight } from "./paper.js";
 import { View, div, PathBuilder } from "gpui-kit";
 import { header as workspaceHeader, dock, footer } from "./chrome.js";
 import { h_flex, v_flex, Editor, EditorState, Input, InputState, Textarea, TextareaState } from "gpui-base";
-import { appHome, exec, readTextFile, writeTextFile, pickFiles, pickFolder, props, settings, checking, closeOverlay, run, nextCommand, panes, spaces } from "herdr";
+import { appHome, readTextFile, writeTextFile, pickFiles, pickFolder, props, settings, checking, closeOverlay, run, nextCommand, panes, spaces } from "herdr";
+import { helper, shortcut, canvasFont } from "./platform.js";
+import { normalizePath, dirname, joinPath } from "./paths.js";
 import { parseDocument, patchNode, patchNodes, patchEdge, addNode, addArrow, deleteItems, nextId, autoLayoutSource } from "./model.js";
 import { regroup, expandContainers } from "./model.js";
 import { tidy } from "./layout.js";
@@ -76,8 +78,8 @@ export default class Contour extends View {
   }
 
   init(_props, cx) {
-    this.home = appHome();
-    this.path = props()?.path || null;
+    this.home = normalizePath(appHome());
+    this.path = props()?.path ? normalizePath(props().path) : null;
     this.transient=!!props()?.transient;
     this.draft = null;
     this.conflict = false;
@@ -500,12 +502,8 @@ export default class Contour extends View {
     return editor;
   }
 
-  async validateSource(source, cwd = this.documentPath.slice(0, this.documentPath.lastIndexOf("/")) || this.home) {
-    if (!this.path) {
-      const directory = await exec("/bin/mkdir", ["-p", cwd]);
-      if (directory.code !== 0) throw new Error(directory.stderr.trim() || "Could not prepare the draft workspace.");
-    }
-    await compile(source,cwd,["validate","-"],10000);
+  async validateSource(source, cwd = dirname(this.documentPath)) {
+    await compile(source,cwd,["validate","-"],10000,!this.path);
   }
 
   scheduleDiagnostics(cx) {
@@ -569,6 +567,7 @@ export default class Contour extends View {
   }
 
   async openPath(path, cx) {
+    path = normalizePath(path);
     if (!await this.prepareDocumentSwitch(cx)) return false;
     const version = this.documentVersion, previous = this.source;
     let source;
@@ -703,15 +702,14 @@ export default class Contour extends View {
   }
 
   async renameFile(name,cx) {
-    const old=this.path, path=old.slice(0,old.lastIndexOf("/")+1)+name+".d2";
+    const old=this.path, path=joinPath(dirname(old),name+".d2");
     if (this.conflict || this.drafts.token(old)!==(this.draft?.token??null)) throw new Error("Resolve the draft conflict first.");
     if (this.drafts.has(path)) throw new Error("That name has unsaved changes in Drafts.");
     this.saveTask?.cancel();
     this.saving=true;
     try {
       if (await readTextFile(old)!==this.diskSource) throw new Error("The file changed on disk. Reopen it before renaming.");
-      const result=await exec("/usr/bin/swift",[this.home+"/mods/d2-studio/rename-file.swift",old,path]);
-      if (result.code!==0) throw new Error(result.stderr.trim() || "The file could not be moved.");
+      await helper("desktop",["rename",old,path]);
       // Keep relative image references and undo history intact. Only the file
       // name changes; a referenced .assets directory may be shared by others.
       const previous=this.draft;
@@ -792,6 +790,7 @@ export default class Contour extends View {
   }
 
   async saveAs(path, cx) {
+    path = normalizePath(path);
     if (!this.loaded || this.saving) return false;
     if (path === this.path || this.drafts.has(path)) {
       this.error = "Choose a new file name. This location is already open or has unsaved changes.";
@@ -1268,9 +1267,7 @@ export default class Contour extends View {
     cx.spawn(async cx => {
       let handedOff = false;
       try {
-        const result = await exec("/usr/bin/swift", [`${this.home}/mods/d2-studio/clipboard-image.swift`, this.home, path], { timeout: 30000 });
-        if (result.code !== 0) throw new Error(result.stderr.trim() || "Could not read the clipboard image.");
-        const asset = JSON.parse(result.stdout);
+        const asset = JSON.parse(await helper("clipboard_image", [this.home, path]));
         this.checkImageDocument(path, source);
         if (asset) {
           const center = position || worldPoint({ x: this.size.width / 2, y: this.size.height / 2 }, this.camera);
@@ -1475,7 +1472,7 @@ export default class Contour extends View {
     const point = screenPoint(box, this.camera), z = this.camera.zoom;
     const input = Textarea.new(this.label).size_full()
       .px(4).py(2).bg(colors.panel).border(1).border_color(colors.accent).rounded(4)
-      .font_family(style.fontFamily).text_size(style.fontSize * z).text_color(style.fontColor || colors.fg);
+      .font_family(canvasFont(style.fontFamily)).text_size(style.fontSize * z).text_color(style.fontColor || colors.fg);
     if (style.bold) input.font_bold();
     if (style.italic) input.italic();
     if (style.textAlign === "left") input.text_left();
@@ -1524,7 +1521,7 @@ export default class Contour extends View {
   copyStyle(cx) {
     if (!this.prepareSelection(cx) || this.selectionSize !== 1) return;
     this.copiedStyle = captureStyle(this.selectedItems()[0], this.selectedEdge ? "edge" : "node", this.colors);
-    this.status = "Style copied · ⌥⌘V to apply";
+    this.status = shortcut("Style copied · ⌥⌘V to apply");
     this.flash(this.status,cx);
     cx.notify();
   }
@@ -1659,7 +1656,7 @@ export default class Contour extends View {
       this.status = `Exporting ${format.toUpperCase()}…`;
       cx.notify();
       const stem=this.title.name;
-      const path = `${folder.replace(/[/]$/, "")}/${stem}-${Date.now()}.${format}`;
+      const path = joinPath(folder,`${stem}-${Date.now()}.${format}`);
       if (format === "d2") {
         const [copy] = await relocateDocumentImages([autoLayoutSource(source)], documentPath, path, this.imageStore);
         await this.validateSource(copy, folder);
@@ -1668,7 +1665,7 @@ export default class Contour extends View {
         const nodes=graph?.nodes ?? this.allNodes.map(clone), edges=graph?.edges ?? this.edges.map(edge=>({...edge}));
         await this.imageStore.ready(nodes);
         const colors=PALETTES[this.exportPalette] ?? this.colors;
-        await exportDiagram({nodes,edges,colors,format,path,home:this.home,background:this.exportBackground,scale:this.exportScale,
+        await exportDiagram({nodes,edges,colors,format,path,background:this.exportBackground,scale:this.exportScale,
           paper:this.exportPaper && this.exportBackground ? this.background : "plain",strength:this.gridStrength});
       }
       this.status = `Exported ${path.split(/[\\/]/).pop()}`;
@@ -2009,7 +2006,7 @@ export default class Contour extends View {
     }
     if (key === "space") { this.spaceHeld = true; this.hover = null; cx.notify(); cx.stop_propagation(); return; }
     if (key === "cmd-z" || key === "ctrl-z") { this.history("undo", cx); cx.stop_propagation(); return; }
-    if (key === "cmd-shift-z" || key === "ctrl-shift-z") { this.history("redo", cx); cx.stop_propagation(); return; }
+    if (key === "cmd-shift-z" || key === "ctrl-shift-z" || key === "ctrl-y") { this.history("redo", cx); cx.stop_propagation(); return; }
     if (key === "backspace" || key === "delete") { this.deleteSelection(cx); cx.stop_propagation(); return; }
     if (key === "shift-i") { this.openIconLibrary(cx); cx.stop_propagation(); return; }
     if (key === "i") { cx.spawn(async cx => this.chooseImage(cx)); cx.stop_propagation(); return; }

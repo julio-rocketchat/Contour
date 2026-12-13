@@ -4,6 +4,7 @@ import { button, contourMark } from "./ui.js";
 import { templates,templateSource } from "./templates.js";
 import { parseDocument } from "./model.js";
 import { BLANK_SOURCE } from "./drafts.js";
+import { basename } from "./paths.js";
 
 // Only geometry and paint are cached. No file contents, labels or image data.
 export function thumbnail(nodes,edges) {
@@ -114,7 +115,7 @@ export function workspace(view,c) {
     const group=view.recents.filter(f=>!!f.favorite===pinned);
     if (!group.length) continue;
     heading(pinned?"Favorites":"Recent files");
-    cards(group,f=>card("file-"+f.path,f.path.split("/").pop(),f.modified?"Saved "+when(f.modified):"Opened "+when(f.opened),f.art,cx=>view.openRecent(f.path,cx),f));
+    cards(group,f=>card("file-"+f.path,basename(f.path),f.modified?"Saved "+when(f.modified):"Opened "+when(f.opened),f.art,cx=>view.openRecent(f.path,cx),f));
   }
   heading("Start from a template");
   if (previews.length<templates.length) page.child(div().text_size(12).text_color(c.muted).child("Preparing previews…"));

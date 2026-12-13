@@ -2,6 +2,7 @@ import { div, image, PathBuilder } from "gpui-kit";
 import { h_flex } from "gpui-base";
 
 import { UI } from "./design.js";
+import { shortcut } from "./platform.js";
 
 const LINES = {
   more: [[4,11,4,13],[12,11,12,13],[20,11,20,13]],
@@ -68,6 +69,7 @@ export function icon(name, color, size = 18) {
 }
 
 export function button(id, title, action, colors, options = {}) {
+  if (typeof title === "string" && title.includes(" ")) title = shortcut(title);
   const selected = options.selected === true, primary = options.primary === true;
   const foreground = primary ? colors.bg : selected ? colors.accent : options.ink || colors.muted;
   return h_flex().id(id).h(options.large ? UI.tool : UI.control).px(options.iconOnly ? 8 : 10).gap(6).items_center().justify_center().rounded(options.large?9:7)

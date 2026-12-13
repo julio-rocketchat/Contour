@@ -1,8 +1,9 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { pickFolder, home } from "herdr";
+import { pickFolder, home, window as hostWindow } from "herdr";
 import { button } from "./ui.js";
 import { diagramName } from "./drafts.js";
+import { basename, dirname, joinPath, normalizePath } from "./paths.js";
 
 function overlay(id, dismiss) {
   const root = h_flex().id(id).absolute().inset_0().size_full().p(24).items_center().justify_center().bg("#00000080")
@@ -41,7 +42,7 @@ export class CanvasTitle {
 
   get name() {
     const {path,draft}=this.view;
-    return path ? path.split("/").pop().replace(/\.d2$/i,"") : draft?.name || "Untitled";
+    return path ? basename(path).replace(/\.d2$/i,"") : draft?.name || "Untitled";
   }
 
   open(cx) {
@@ -70,7 +71,7 @@ export class CanvasTitle {
     restoreFocus(v);cx.notify();
     if (!value.trim() || value===this.name) return;
     try {
-      const name=diagramName(value);
+      const name=diagramName(value, hostWindow().platform === "windows");
       if (name===this.name) return;
       if (!v.path) {
         v.draft=v.drafts.rename(v.draft,name);
@@ -113,9 +114,9 @@ export class SaveDialog {
   open(cx) {
     if (this.busy || this.view.saving) return;
     const path = this.view.path;
-    const name = path ? `${path.split("/").pop().replace(/\.d2$/i, "")} copy` : this.view.draft?.name || "Untitled";
+    const name = path ? `${basename(path).replace(/\.d2$/i, "")} copy` : this.view.draft?.name || "Untitled";
     this.filename.set_value(`${name}.d2`);
-    this.folder = path ? path.slice(0, path.lastIndexOf("/")) || "/" : home();
+    this.folder = path ? dirname(path) : normalizePath(home());
     this.error = "";
     this.active = true;
     this.filename.focus();
@@ -146,7 +147,7 @@ export class SaveDialog {
     try {
       const folder = await pickFolder({ prompt: "Choose where to save the diagram" });
       if (folder) {
-        this.folder = folder;
+        this.folder = normalizePath(folder);
         this.error = "";
       }
     } catch (error) {
@@ -160,14 +161,14 @@ export class SaveDialog {
   async submit(cx) {
     if (!this.active || this.busy || this.view.saving) return false;
     let filename;
-    try {filename=diagramName(this.filename.value())+".d2";}
+    try {filename=diagramName(this.filename.value(), hostWindow().platform === "windows")+".d2";}
     catch(error) {this.error=error.message;cx.notify();return false;}
     this.busy = true;
     this.error = "";
     cx.notify();
     let saved = false;
     try {
-      saved = await this.view.saveAs(`${this.folder.replace(/\/+$/, "")}/${filename}`, cx);
+      saved = await this.view.saveAs(joinPath(this.folder, filename), cx);
       if (!saved) this.error = this.view.error || "Could not save the diagram. Try another name or folder, then Save again.";
     } catch (error) {
       this.error = `${String(error)}. Try another name or folder, then Save again.`;

@@ -226,8 +226,8 @@ export class ColorPicker {
       return true;
     }
     if (this.view.textFocus === "colorHex") return true;
-    if (["cmd-z", "ctrl-z", "cmd-shift-z", "ctrl-shift-z"].includes(event.keystroke)) {
-      const redo = event.keystroke.includes("shift");
+    if (["cmd-z", "ctrl-z", "cmd-shift-z", "ctrl-shift-z", "ctrl-y"].includes(event.keystroke)) {
+      const redo = event.keystroke.includes("shift") || event.keystroke === "ctrl-y";
       this.dismiss(cx);
       this.view.history(redo ? "redo" : "undo", cx);
       cx.stop_propagation();

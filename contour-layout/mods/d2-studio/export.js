@@ -1,4 +1,5 @@
-import { exec, writeTextFile } from "herdr";
+import { writeTextFile } from "herdr";
+import { helper, withInput } from "./platform.js";
 import { createScene } from "./geometry.js";
 
 function xml(value) {
@@ -51,16 +52,10 @@ export function sceneToSvg(scene, { background = true, padding = 24 } = {}) {
   return parts.join("\n");
 }
 
-async function run(command, args, timeout = 30000) {
-  const result = await exec(command, args, { timeout });
-  if (result.code !== 0) throw new Error(result.stderr.trim() || result.stdout.trim() || `Export command failed (${result.code}).`);
-  return result.stdout.trim();
-}
-
 // The destination is always new: image-free SVG uses the host's null snapshot
 // guard; the native helper publishes all other exports with an exclusive link.
 import { paperLines,paperWeight } from "./paper.js";
-export async function exportDiagram({ nodes, edges, colors, format, path, home, background = true, scale = 2, paper="plain", strength=24 }, _cx) {
+export async function exportDiagram({ nodes, edges, colors, format, path, background = true, scale = 2, paper="plain", strength=24 }, _cx) {
   if (!["svg", "png", "pdf"].includes(format)) throw new Error("Choose SVG, PNG, or PDF export.");
   if (typeof path !== "string" || !path) throw new Error("Choose an export destination.");
   if (!Number.isFinite(scale) || scale <= 0) throw new Error("Export scale must be positive.");
@@ -76,14 +71,7 @@ export async function exportDiagram({ nodes, edges, colors, format, path, home, 
     await writeTextFile(path, svg, null);
     return path;
   }
-  if (typeof home !== "string" || !home) throw new Error("The app home is required for native export.");
-  const directory = await run("/usr/bin/mktemp", ["-d", "/tmp/d2-studio-export.XXXXXXXX"]);
-  try {
-    const input = `${directory}/scene.json`;
-    await writeTextFile(input, JSON.stringify({ scene, viewport: viewport(scene), background, scale, svg }), null);
-    await run("/usr/bin/swift", [`${home}/mods/d2-studio/render-export.swift`, input, format, path], 120000);
-    return path;
-  } finally {
-    await run("/bin/rm", ["-rf", "--", directory]);
-  }
+  const payload = JSON.stringify({ scene, viewport: viewport(scene), background, scale, svg });
+  await withInput(payload, input => helper("render_export", [input, format, path], 120000));
+  return path;
 }

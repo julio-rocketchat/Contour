@@ -43,10 +43,10 @@ export function featureMenu(view, colors) {
   if (view.activeMenu === "edit") {
     const menu = panel(colors).id("file-menu").max_h(Math.max(130,view.size.height-30)).overflow_y_scroll().absolute().top(10).left(10).w(238).gap(2).shadow_md();
     const actions = view.mode === "source" ? [] : [
-      ["copy", "Copy · ⌘/Ctrl+C", cx => view.copySelection(cx)],
-      ["cut", "Cut · ⌘/Ctrl+X", cx => view.cutSelection(cx)],
-      ["paste", "Paste · ⌘/Ctrl+V", cx => view.pasteSelection(cx)],
-      ["duplicate", "Duplicate · ⌘/Ctrl+D", cx => view.duplicateSelection(cx)],
+      ["copy", "Copy · ⌘C", cx => view.copySelection(cx)],
+      ["cut", "Cut · ⌘X", cx => view.cutSelection(cx)],
+      ["paste", "Paste · ⌘V", cx => view.pasteSelection(cx)],
+      ["duplicate", "Duplicate · ⌘D", cx => view.duplicateSelection(cx)],
       ["edit-label", "Edit label · F2", cx => view.startLabelEdit(cx)],
       ["icons", "Icon library · Shift+I", cx => view.openIconLibrary(cx)],
       ["find", "Find on canvas · ⌘F", cx => view.openSearch(cx)],

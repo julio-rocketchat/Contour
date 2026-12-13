@@ -4,7 +4,11 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -13,16 +17,32 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
-      - name: Install D2 0.10.1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install desktop tools
+        run: python tools/ci_desktop.py
+      - name: Prepare Linux graphics and clipboard
+        if: runner.os == 'Linux'
         run: |
-          case "$(uname -m)" in
-            arm64) arch=arm64; sha=2584f207ac2d8ccd8fb5caee1312e4dd88c8d4d00102641e3be144c9cd211bbe ;;
-            x86_64) arch=amd64; sha=7a99bf82b7a98560236c5d0893edaf6117895d902d35d30749d5da53dcd019f5 ;;
-            *) exit 1 ;;
-          esac
-          cd "$RUNNER_TEMP"
-          curl -fsSL "https://github.com/terrastruct/d2/releases/download/v0.10.1/d2-v0.10.1-macos-$arch.tar.gz" -o d2.tar.gz
-          echo "$sha  d2.tar.gz" | shasum -a 256 -c -
-          tar xzf d2.tar.gz
-          echo "$RUNNER_TEMP/d2-v0.10.1/bin" >> "$GITHUB_PATH"
-      - run: bash tools/check.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xclip mesa-vulkan-drivers fonts-liberation fonts-dejavu-core libxkbcommon-x11-0 libxcb-xkb1 libxcb-cursor0
+      - name: Install screenshot decoder on macOS
+        if: runner.os == 'macOS'
+        run: 'python -m pip install --only-binary=:all: Pillow==13.0.0'
+      - name: Check packages and editable D2
+        run: bash tools/check.sh
+      - name: Exercise local helpers and capture native Herdr
+        shell: bash
+        run: |
+          if [[ $RUNNER_OS == Linux ]]; then
+            xvfb-run -a -s '-screen 0 1600x1000x24' python tools/desktop_check.py proof
+          else
+            python tools/desktop_check.py proof
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: contour-${{ runner.os }}
+          path: proof/*.png
+          retention-days: 7

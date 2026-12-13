@@ -7,10 +7,12 @@ import { THEMES } from "./themes.js";
 import { shapes } from "./shapes.js";
 import {insertTemplate} from "./library.js";
 import {templates} from "./templates.js";
+import { basename } from "./paths.js";
+import { shortcut } from "./platform.js";
 
 function entries(view) {
   const rows=[];
-  const add=(name,action,key="",category="Command",terms="")=>rows.push({name,action,key,category,match:(name+" "+category+" "+terms).toLowerCase()});
+  const add=(name,action,key="",category="Command",terms="")=>rows.push({name,action,key:shortcut(key),category,match:(name+" "+category+" "+terms).toLowerCase()});
   add("Workspace home",cx=>view.showHome(cx));
   add("Open D2 file…",cx=>cx.spawn(async cx=>view.chooseFile(cx)));
   add("New blank diagram",cx=>cx.spawn(async cx=>view.newDiagram(cx)));
@@ -18,7 +20,7 @@ function entries(view) {
   add("Save",cx=>cx.spawn(async cx=>view.save(cx)),"⌘S");
   add("Save a copy…",cx=>view.requestCopy(cx),"⇧⌘S");
   add("Drafts",cx=>view.showDrafts(cx),"","Command","recovery restore unsaved");
-  for(const entry of view.recents) add(entry.path.split("/").pop(),cx=>view.openRecent(entry.path,cx),"","Recent",entry.path);
+  for(const entry of view.recents) add(basename(entry.path),cx=>view.openRecent(entry.path,cx),"","Recent",entry.path);
   if(view.recents.some(f=>f.path===view.path)) add("Remove current file from recents",cx=>forgetFile(view,view.path,cx));
   for(const [id,title] of [["diagram","Canvas"],["source","D2 source"],["split","Split preview"]]) add(title,cx=>view.setMode(id,cx));
   if (view.mode!=="diagram") return rows;
@@ -122,6 +124,6 @@ export class Commands {
 
 export function shortcuts(panel,c) {
   for (const [keys,name] of [["⌘K","Commands"],["⌘.","Focus mode"],["⌘I","Properties"],["V H","Select · pan"],["R O D B X","Box · ellipse · diamond · database · hexagon"],["A T N","Connector · text · note"],["I ⇧I","Image · icons"],["F2","Edit label"],["⌘↵","Apply label"],["Tab ⇧Tab","Next · previous object"],["⌥ Arrow","Add connected shape"],["⌘G ⇧⌘G","Group · ungroup"],["⌥⌘C ⌥⌘V","Copy · paste style"],["1 2","Fit diagram · selection"],["⌘F","Find"],["⌘D","Duplicate"],["⌘S ⇧⌘S","Save · save a copy"],["⌘Z ⇧⌘Z","Undo · redo"],["Esc","Cancel or exit"]]) {
-    panel.child(h_flex().items_center().gap(12).flex_none().child(div().flex_1().text_size(12).child(name)).child(div().bg(c.raised).px(7).py(4).rounded(5).font_family(MONO).text_size(12).child(keys)));
+    panel.child(h_flex().items_center().gap(12).flex_none().child(div().flex_1().text_size(12).child(name)).child(div().bg(c.raised).px(7).py(4).rounded(5).font_family(MONO).text_size(12).child(shortcut(keys))));
   }
 }

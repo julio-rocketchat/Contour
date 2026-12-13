@@ -1,4 +1,5 @@
-import { exec } from "herdr";
+import { helper } from "./platform.js";
+import { isAbsolutePath } from "./paths.js";
 import { resolveImagePath } from "./image-paths.js";
 
 export const IMAGE_EXTENSIONS = /\.(?:png|jpe?g|webp|gif|svg|tiff?|hei[cf]|bmp)$/i;
@@ -17,10 +18,8 @@ export class ImageStore {
   }
 
   async process(action, file, diagramPath) {
-    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(file)) throw new Error("Import a local image file. Remote URLs and embedded image URIs are not supported by this canvas.");
-    const result = await exec("/usr/bin/swift", [`${this.home}/mods/d2-studio/image-assets.swift`, action, file, diagramPath, this.home, "data/d2-studio-images"], { timeout: 30000 });
-    if (result.code !== 0) throw new Error(result.stderr.trim() || "Could not load the image.");
-    return JSON.parse(result.stdout);
+    if (!isAbsolutePath(file)) throw new Error("Choose an absolute local image path.");
+    return JSON.parse(await helper("image_assets", [action, file, diagramPath, this.home, "data/d2-studio-images"]));
   }
 
   state(icon, diagramPath) {
@@ -42,8 +41,8 @@ export class ImageStore {
     return record;
   }
 
-  async importFile(file, diagramPath) {
-    const asset = await this.process("import", resolveImagePath(file, diagramPath), diagramPath);
+  async importFile(file, diagramPath, sourcePath = diagramPath) {
+    const asset = await this.process("import", resolveImagePath(file, sourcePath), diagramPath);
     const record = { asset, error: null, loading: false, promise: Promise.resolve(asset) };
     this.records.set(resolveImagePath(asset.icon, diagramPath), record);
     return asset;
@@ -55,6 +54,11 @@ export class ImageStore {
     for (const node of images) if (!node.imageState?.asset) throw new Error(`Image ${node.id}: ${node.imageState?.error || "The image has not loaded."}`);
   }
 
-  invalidate(icon, diagramPath) { this.records.delete(resolveImagePath(icon, diagramPath)); }
+  invalidate(icon, diagramPath) {
+    // Rejected references never entered the cache; state() reports their error.
+    let file;
+    try { file = resolveImagePath(icon, diagramPath); } catch { return; }
+    this.records.delete(file);
+  }
   close() { this.closed = true; }
 }

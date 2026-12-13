@@ -1,6 +1,7 @@
 import { pen } from "./themes.js";
 import { extraOutline } from "./shapes.js";
 import { div, image, PathBuilder } from "gpui-kit";
+import { canvasFont } from "./platform.js";
 import { layoutText, nodeIconBox, nodeTextBox, textStyle } from "./text.js";
 
 const EPS = 1e-8;
@@ -872,7 +873,7 @@ function paintPrimitives(primitives, camera, window) {
       const box = div().absolute().left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom).overflow_hidden();
       for (const line of primitive.lines) {
         let text = div().absolute().left((line.x - b.x) * zoom).top((line.y - b.y) * zoom)
-          .w(line.width * zoom).h(line.height * zoom).font_family(primitive.fontFamily)
+          .w(line.width * zoom).h(line.height * zoom).font_family(canvasFont(primitive.fontFamily))
           .text_size(primitive.fontSize * zoom).line_height(primitive.lineHeight / primitive.fontSize)
           .font_weight(primitive.bold ? 700 : 400).text_color(primitive.color).whitespace_nowrap();
         if (primitive.italic) text = text.italic();

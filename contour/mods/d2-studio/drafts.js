@@ -1,9 +1,14 @@
+import { basename, isAbsolutePath, isValidName, normalizePath } from "./paths.js";
+
 export const BLANK_SOURCE = "vars: {\n  d2-config: {\n    layout-engine: tala\n  }\n}\n";
 
-export function diagramName(value) {
+export function diagramName(value, windows = false) {
   if (/[\/\\\x00-\x1F\x7F-\x9F]/.test(value)) throw new Error("Names cannot contain slashes or control characters.");
   const name=value.trim().replace(/\.d2$/i,"").trimEnd();
   if (!name || name==="." || name==="..") throw new Error("Enter a canvas name.");
+  if (windows && (!isValidName(name, true) || name.length + 3 > 255)) {
+    throw new Error("Choose a valid Windows file name. Avoid reserved names, trailing dots and the characters < > : \" | ? *.");
+  }
   return name;
 }
 
@@ -11,7 +16,8 @@ export function diagramName(value) {
 // The serialized value doubles as an optimistic concurrency token, including for
 // records written before recovery supported multiple tabs.
 function keyFor(id) {
-  return id.startsWith("/") ? `draft:${id}` : `untitled:${id}`;
+  if (id.startsWith("untitled:") && isAbsolutePath(id.slice(9))) return id;
+  return isAbsolutePath(id) ? `draft:${normalizePath(id)}` : `untitled:${id}`;
 }
 
 function newId() {
@@ -32,8 +38,12 @@ export class DraftStore {
     for (let i = 0; i < this.storage.length; i++) {
       const key = this.storage.key(i);
       if (key === "untitled:index" || key === "untitled:counter") continue;
-      if (!key.startsWith("untitled:") && !key.startsWith("draft:/")) continue;
-      const id = key.slice(key.indexOf(":") + 1);
+      if (!key.startsWith("untitled:") && !key.startsWith("draft:")) continue;
+      let id = key.slice(key.indexOf(":") + 1);
+      if (key.startsWith("draft:") && !isAbsolutePath(id)) continue;
+      // Older versions treated drive paths as untitled IDs. Keep these records
+      // separate from file recoveries: they have no saved base to compare.
+      if (key.startsWith("untitled:") && isAbsolutePath(id)) id = key;
       const draft = this.get(id);
       if (draft) records.push({ id, name: draft.name, updated: draft.updated, path: draft.path });
       else damaged++;
@@ -49,11 +59,12 @@ export class DraftStore {
     let value;
     try { value = JSON.parse(token); } catch { return null; }
     if (typeof value?.source !== "string") return null;
-    const path = id.startsWith("/") ? id : null;
+    const path = isAbsolutePath(id) ? normalizePath(id) : null;
     if (path && typeof value.base !== "string") return null;
-    return { id, path, token, source: value.source, base: path ? value.base : null,
-      name: path ? path.split("/").pop() : value.name || "Untitled",
-      originPath: value.originPath, created: value.created, updated: value.updated || 0 };
+    const origin = value.originPath ?? (id.startsWith("untitled:") ? id.slice(9) : undefined);
+    return { id: path ?? id, path, token, source: value.source, base: path ? value.base : null,
+      name: path ? basename(path) : value.name || "Untitled",
+      originPath: isAbsolutePath(origin) ? normalizePath(origin) : origin, created: value.created, updated: value.updated || 0 };
   }
 
   create() {
@@ -63,7 +74,9 @@ export class DraftStore {
   }
 
   write({ id, name, source, base, originPath, created }) {
-    const updated = Date.now(), path = id.startsWith("/") ? id : null;
+    const updated = Date.now(), path = isAbsolutePath(id) ? normalizePath(id) : null;
+    if (path) id = path;
+    if (isAbsolutePath(originPath)) originPath = normalizePath(originPath);
     const record = path ? { source, base, updated } : { id, name, source, originPath, created: created ?? updated, updated };
     const token = JSON.stringify(record);
     this.storage.setItem(keyFor(id), token);
@@ -82,7 +95,7 @@ export class DraftStore {
     }
     if (previous?.source === source && (!path || previous.base === base)) return previous;
     const id = path || previous.id;
-    const name = path ? path.split("/").pop() : previous.name;
+    const name = path ? basename(path) : previous.name;
     if (this.token(id) !== (previous?.token ?? null)) {
       // Another tab saved, discarded or changed this record. Keep both versions.
       // Relative images still resolve from the original workspace until Save As.

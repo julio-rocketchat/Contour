@@ -1,30 +1,55 @@
+import { dirname, isAbsolutePath, joinPath, normalizePath } from "./paths.js";
+
+const LOCAL_ONLY = "Import a local image file. Remote URLs and embedded image URIs are not supported by this canvas.";
+
 function localReference(reference) {
   if (typeof reference !== "string" || !reference.trim() || /[\x00-\x1f\x7f]/.test(reference)) throw new Error("An image file path without control characters is required.");
-  if (!/^file:\/\//i.test(reference)) return /^[A-Za-z][A-Za-z0-9+.-]*:/.test(reference) ? null : reference;
+  if (!/^file:\/\//i.test(reference)) {
+    if (reference.startsWith("/\\")) throw new Error(LOCAL_ONLY);
+    if (isAbsolutePath(reference)) return normalizePath(reference);
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:|^\\/.test(reference)) throw new Error(LOCAL_ONLY);
+    return reference;
+  }
   const match = /^file:\/\/([^/]*)(\/[^?#]*)([?#].*)?$/i.exec(reference);
   if (!match) throw new Error("File URLs must contain an absolute path.");
-  if (match[1] && match[1].toLowerCase() !== "localhost") return null;
+  if (match[1] && match[1].toLowerCase() !== "localhost") throw new Error(LOCAL_ONLY);
   if (match[3]) throw new Error("Encode literal ? and # characters in image file URLs.");
   let path;
   try { path = decodeURIComponent(match[2]); }
   catch (_) { throw new Error("Image file URLs must contain valid percent-encoded paths."); }
   if (/[\x00-\x1f\x7f]/.test(path)) throw new Error("Image file URLs must not contain control characters.");
-  return path;
+  // An escaped slash must not turn a local file URL into a network path.
+  if (/^\/[\\/]/.test(path)) throw new Error(LOCAL_ONLY);
+  return /^\/[A-Za-z]:[\\/]/.test(path) ? normalizePath(path.slice(1)) : path;
+}
+
+function shareRoot(path) {
+  const share = /^\/\/([^/]+)\/([^/]+)/.exec(path);
+  if (!share || /^[.?]+$/.test(share[1]) || /^\.{1,2}$/.test(share[2])) throw new Error(LOCAL_ONLY);
+  return share[0];
 }
 
 export function resolveImagePath(icon, diagramPath) {
-  let path = localReference(icon);
-  if (path === null) return icon;
-  if (!path.startsWith("/")) {
-    const base = localReference(diagramPath);
-    if (base === null || !base.startsWith("/")) throw new Error("Relative image references require an absolute diagram path.");
-    path = base.slice(0, base.lastIndexOf("/") + 1) + path;
+  let path = localReference(icon), base;
+  if (!isAbsolutePath(path)) {
+    base = localReference(diagramPath);
+    if (!isAbsolutePath(base)) throw new Error("Relative image references require an absolute diagram path.");
+    path = joinPath(dirname(base), path);
+  }
+  // A diagram on a share can use its own assets, but a document cannot
+  // silently initiate a connection to another share or a device namespace.
+  let root = path.startsWith("/") ? "/" : path.slice(0, 3);
+  if (path.startsWith("//")) {
+    const share = shareRoot(path);
+    if (!base && diagramPath) base = localReference(diagramPath);
+    if (!base || shareRoot(base).toLowerCase() !== share.toLowerCase()) throw new Error(LOCAL_ONLY);
+    root = share + "/";
   }
   const parts = [];
-  for (const part of path.split("/")) {
+  for (const part of path.slice(root.length).split("/")) {
     if (!part || part === ".") continue;
     if (part === "..") parts.pop();
     else parts.push(part);
   }
-  return "/" + parts.join("/");
+  return root + parts.join("/");
 }

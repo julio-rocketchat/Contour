@@ -1,8 +1,7 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 """Offline icon-pack preparation. Stdout is a small descriptor, never the catalog."""
 import contextlib
 from collections import deque
-import fcntl
 import hashlib
 import json
 import os
@@ -90,6 +89,8 @@ def relative(value):
     if '\\' in value or ':' in value or any(ord(c) < 32 for c in value):
         raise ValueError('Unsafe filename: ' + value[:160])
     parts = value.split('/')
+    if os.name == 'nt' and any(part.endswith((' ', '.')) or Path(part).is_reserved() for part in parts):
+        raise ValueError('Reserved Windows filename: ' + value[:160])
     if any(part in ('', '.', '..') or len(part.encode('utf-8')) > 255 for part in parts) or len(parts) > 32:
         raise ValueError('Unsafe filename: ' + value[:160])
     return str(PurePosixPath(value))
@@ -135,7 +136,7 @@ def valid_asset(asset, home):
             part = relative(asset[key])
             if not part.startswith('data/d2-studio-images/') or not (home / part).is_file():
                 return False
-        return asset.get('filePath') == str(home / asset['path'])
+        return Path(asset['filePath']) == home / asset['path']
     except (KeyError, ValueError, TypeError):
         return False
 
@@ -144,6 +145,8 @@ class Backend:
     def __init__(self, home):
         self.home = Path(home).expanduser().resolve()
         self.mod = self.home / 'mods/d2-studio'
+        self.media = self.mod / ('image-assets.swift' if sys.platform == 'darwin' else 'image_assets.py')
+        self.media_hash = digest_file(self.media)
         self.root = self.home / 'data/d2-studio-icon-packs'
         self.root.mkdir(parents=True, exist_ok=True)
         self.registry_path = self.root / 'registry.json'
@@ -236,7 +239,7 @@ class Backend:
 
     def prepare_assets(self, files, stage):
         assets, errors, pending = {}, {}, deque()
-        media_revision = digest_file(self.mod / 'image-assets.swift')[:16]
+        media_revision = self.media_hash[:16]
         for file, value in files.items():
             path, sha = value
             cache = self.root / 'assets' / (media_revision + '-' + sha + '.json')
@@ -254,7 +257,8 @@ class Backend:
                 size += item[1].stat().st_size
             job = stage / 'media-job.json'
             atomic_json(job, {'files': [str(item[1]) for item in batch], 'thumbnail': True})
-            process = subprocess.run(['/usr/bin/swift', str(self.mod / 'image-assets.swift'), 'batch', str(job), '', str(self.home), 'data/d2-studio-images'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+            program = ['swift'] if sys.platform == 'darwin' else [sys.executable, '-B', '-E', '-s', '-X', 'utf8']
+            process = subprocess.run([*program, str(self.media), 'batch', str(job), '', str(self.home), 'data/d2-studio-images'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
             if process.returncode:
                 detail = process.stderr.decode('utf-8', 'replace').strip()[:4096]
                 raise ValueError(detail or 'Could not prepare icon images.')
@@ -294,7 +298,7 @@ class Backend:
         if sum(path.stat().st_size for path, _ in files.values()) > MAX_TOTAL:
             raise ValueError('Pack images exceed 256 MiB.')
         if key is None:
-            key = hashlib.sha256(encoded({'schema': SCHEMA, 'pack': pack, 'icons': icons, 'hashes': {file: sha for file, (_, sha) in files.items()}, 'errors': errors, 'media': digest_file(self.mod / 'image-assets.swift')})).hexdigest()
+            key = hashlib.sha256(encoded({'schema': SCHEMA, 'pack': pack, 'icons': icons, 'hashes': {file: sha for file, (_, sha) in files.items()}, 'errors': errors, 'media': self.media_hash})).hexdigest()
         destination = self.root / 'prepared' / key
         index_path = destination / 'index.json'
         if index_path.exists():
@@ -383,7 +387,7 @@ class Backend:
             return False
 
     def builtins(self):
-        key = hashlib.sha256(encoded({'revision': self.revision, 'schema': SCHEMA, 'media': digest_file(self.mod / 'image-assets.swift')})).hexdigest()
+        key = hashlib.sha256(encoded({'revision': self.revision, 'schema': SCHEMA, 'media': self.media_hash})).hexdigest()
         cache = self.root / 'builtin' / key / 'index.json'
         if cache.exists():
             snapshots = cached_json(cache)
@@ -424,7 +428,7 @@ class Backend:
 
     def import_pack(self, action, input_path):
         source_path = Path(input_path).expanduser()
-        if not source_path.is_absolute() or source_path.is_symlink():
+        if not source_path.is_absolute() or source_path.is_symlink() or (os.name == 'nt' and source_path.is_junction()):
             raise ValueError('Choose an absolute local path, not a symbolic link.')
         if action == 'import-folder':
             validate_folder_source(source_path, self.home)
@@ -465,7 +469,7 @@ class Backend:
             atomic_json(report_path, report, PAGE_BYTES)
             if not self.snapshot_valid(report):
                 raise ValueError('The prepared import report or its assets are incomplete; the pack was not imported.')
-            registry = {'version': SCHEMA, 'packs': existing + [{'id': pack['id'], 'snapshot': str(snapshot_path.relative_to(self.root))}]}
+            registry = {'version': SCHEMA, 'packs': existing + [{'id': pack['id'], 'snapshot': snapshot_path.relative_to(self.root).as_posix()}]}
             index_path = self.publish_library(builtins, registry)
             # The membership pointer is the sole commit point; invalid/empty packs never reach it.
             atomic_json(self.registry_path, registry, PAGE_BYTES)
@@ -486,7 +490,7 @@ class Backend:
 
 def validate_folder_source(source, home):
     source = Path(source).expanduser()
-    if not source.is_absolute() or source.is_symlink() or not source.is_dir():
+    if not source.is_absolute() or source.is_symlink() or not source.is_dir() or (os.name == 'nt' and source.is_junction()):
         raise ValueError('Choose an absolute local icon folder, not a symbolic link.')
     source = source.resolve()
     for generated in (home / 'data/d2-studio-icon-packs', home / 'data/d2-studio-images'):
@@ -519,56 +523,90 @@ def bounded_copy(stream, target, maximum):
             output.write(block)
 
 
+def folder_entries(root):
+    def fail(error):
+        raise error
+
+    if os.name == 'nt':
+        for directory, directories, files in os.walk(root, onerror=fail):
+            current = Path(directory).relative_to(root)
+            yield current, directories, files, None
+    else:
+        # Descriptor-relative traversal prevents following a replaced directory.
+        with contextlib.ExitStack() as stack:
+            fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            stack.callback(os.close, fd)
+            for directory, directories, files, parent in os.fwalk('.', dir_fd=fd, onerror=fail):
+                yield Path(directory), directories, files, parent
+
+
+def open_icon(root, file, parent):
+    if parent is not None:
+        return os.open(Path(file).name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    # Windows has no dir_fd or O_NOFOLLOW. Check the actual opened handle,
+    # including parent junctions, before reading any image bytes.
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    path = root / file
+    fd = os.open(path, os.O_RDONLY | os.O_BINARY)
+    try:
+        final_path = ctypes.windll.kernel32.GetFinalPathNameByHandleW
+        final_path.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+        buf = ctypes.create_unicode_buffer(32768)
+        length = final_path(msvcrt.get_osfhandle(fd), buf, len(buf), 0)
+        actual = buf.value
+        if actual.startswith('\\\\?\\UNC\\'):
+            actual = '\\\\' + actual[8:]
+        elif actual.startswith('\\\\?\\'):
+            actual = actual[4:]
+        if not 0 < length < len(buf) or Path(actual) != path:
+            raise ValueError('Cannot verify local icon file: ' + file)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 def copy_folder(root, destination):
     if not root.is_dir():
         raise ValueError('Choose a local icon-pack folder.')
     names, warnings, count, total = set(), [], 0, 0
     root = root.resolve()
 
-    def fail(error):
-        raise error
-
-    # fwalk and descriptor-relative, no-follow opens also prevent a directory
-    # being swapped for an escaping symlink while an import is in progress.
-    with contextlib.ExitStack() as stack:
-        root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        stack.callback(os.close, root_fd)
-        for directory, directories, files, directory_fd in os.fwalk('.', follow_symlinks=False, dir_fd=root_fd, onerror=fail):
-            current = Path(directory)
-            for name in directories:
-                file = relative(str(current / name))
-                info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                if stat.S_ISLNK(info.st_mode):
-                    raise ValueError('Folder symbolic links are not allowed: ' + file)
-            if len(current.parts) > 32:
-                raise ValueError('Icon folder nesting exceeds 32 levels.')
-            count += len(directories) + len(files)
-            if count > MAX_ENTRIES:
-                raise ValueError('An icon pack may contain at most 10,000 filesystem entries.')
-            for name in sorted(files):
-                file = relative(str(current / name))
-                info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
-                if stat.S_ISLNK(info.st_mode):
-                    raise ValueError('Folder symbolic links are not allowed: ' + file)
-                if not stat.S_ISREG(info.st_mode):
+    for current, directories, files, parent in folder_entries(root):
+        if len(current.parts) > 32:
+            raise ValueError('Icon folder nesting exceeds 32 levels.')
+        count += len(directories) + len(files)
+        if count > MAX_ENTRIES:
+            raise ValueError('An icon pack may contain at most 10,000 filesystem entries.')
+        for name in directories + files:
+            file = relative((current / name).as_posix())
+            info = os.stat(name, dir_fd=parent, follow_symlinks=False) if parent is not None else (root / file).lstat()
+            if stat.S_ISLNK(info.st_mode) or (os.name == 'nt' and info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                raise ValueError('Folder symbolic links are not allowed: ' + file)
+            if stat.S_ISDIR(info.st_mode):
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError('Only regular files are supported: ' + file)
+        for name in sorted(files):
+            file = (current / name).as_posix()
+            suffix = Path(file).suffix.lower()
+            if file != 'pack.json' and suffix not in EXTENSIONS:
+                continue
+            limit = MAX_MANIFEST if file == 'pack.json' else MAX_SVG if suffix == '.svg' else MAX_FILE
+            with os.fdopen(open_icon(root, file, parent), 'rb') as stream:
+                opened = os.fstat(stream.fileno())
+                if not stat.S_ISREG(opened.st_mode):
                     raise ValueError('Only regular files are supported: ' + file)
-                suffix = Path(file).suffix.lower()
-                if file != 'pack.json' and suffix not in EXTENSIONS:
-                    continue
-                limit = MAX_MANIFEST if file == 'pack.json' else MAX_SVG if suffix == '.svg' else MAX_FILE
-                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
-                with os.fdopen(fd, 'rb') as stream:
-                    opened = os.fstat(stream.fileno())
-                    if not stat.S_ISREG(opened.st_mode):
-                        raise ValueError('Only regular files are supported: ' + file)
-                    if opened.st_size > limit:
-                        raise ValueError('File exceeds the import size limit: ' + file)
-                    if opened.st_size > MAX_TOTAL - total:
-                        raise ValueError('Pack files exceed 256 MiB.')
-                    target = destination / file
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    total += bounded_copy(stream, target, min(limit, MAX_TOTAL - total))
-                names.add(file)
+                if opened.st_size > limit:
+                    raise ValueError('File exceeds the import size limit: ' + file)
+                if opened.st_size > MAX_TOTAL - total:
+                    raise ValueError('Pack files exceed 256 MiB.')
+                target = destination / file
+                target.parent.mkdir(parents=True, exist_ok=True)
+                total += bounded_copy(stream, target, min(limit, MAX_TOTAL - total))
+            names.add(file)
     return names, warnings
 
 
@@ -639,7 +677,13 @@ def main():
         validate_folder_source(Path(sys.argv[3]), Path(home).expanduser().resolve())
     root.mkdir(parents=True, exist_ok=True)
     with open(root / '.registry.lock', 'a') as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         backend = Backend(home)
         if action == 'load':
             result = backend.load()

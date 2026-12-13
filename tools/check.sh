@@ -8,7 +8,7 @@ for name in contour contour-layout; do
   test -s "$name/RECIPE.md"
   test -s "$name/preview.png"
 done
-diff -qr -x jsconfig.json -x gpui-kit.d.ts -x .DS_Store "$mod" contour-layout/mods/d2-studio
+diff -qr -x jsconfig.json -x gpui-kit.d.ts -x .DS_Store -x __pycache__ "$mod" contour-layout/mods/d2-studio
 cmp contour-layout/preview.png contour-layout/layouts/herdr-contour.png
 cmp LICENSE "$mod/LICENSE"
 node -e 'for(const path of process.argv.slice(1)) JSON.parse(require("fs").readFileSync(path,"utf8"))' "$mod/mod.json" contour-layout/layouts/herdr-contour.json
@@ -23,7 +23,7 @@ done
 if [[ $(uname -s) == Darwin ]]; then
   mkdir -p "$tmp/mods"
   cp -R "$mod" "$tmp/mods/"
-  /usr/bin/python3 "$tmp/mods/d2-studio/icon-packs.py" load "$tmp" > "$tmp/icons.json"
+  python3 "$tmp/mods/d2-studio/icon-packs.py" load "$tmp" > "$tmp/icons.json"
   node - "$tmp/icons.json" <<'NODE'
 const fs = require('node:fs');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
