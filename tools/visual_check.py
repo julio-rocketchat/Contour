@@ -71,16 +71,16 @@ try:
         # Never change a developer's clipboard. Exercise the real OS on disposable runners.
         original = output / 'canvas.png'
 
-        def verify_paste(expected):
+        def verify_paste(kind):
             asset = json.loads(subprocess.check_output([sys.executable, '-B', home / 'mods/d2-studio/clipboard_image.py',
                                                         home, fixture], env=env))
-            with Image.open(expected) as before, Image.open(asset['filePath']) as after:
+            with Image.open(original) as before, Image.open(asset['filePath']) as after:
                 assert before.size == after.size
                 diff = ImageChops.difference(after.convert('RGB'), before.convert('RGB'))
                 if diff.getbbox():
                     after.save(output / 'pasted.png')
                     raise AssertionError(f'Clipboard pixel mismatch: {diff.getbbox()}, {diff.getextrema()}')
-                print('Native image clipboard:', expected.name, after.size, flush=True)
+                print('Native image clipboard:', kind, after.size, flush=True)
 
         if sys.platform == 'win32':
             def powershell(command):
@@ -88,18 +88,14 @@ try:
                                 "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; " + command],
                                env=dict(env, CONTOUR_SHOT=str(original)), check=True)
 
-            # GDI may quantize the bitmap on a remote display. Compare with the
-            # actual pixels offered by Windows, then require lossless PNG paste.
             powershell('$image=[Drawing.Image]::FromFile($env:CONTOUR_SHOT); '
-                       '[Windows.Forms.Clipboard]::SetImage($image); $image.Dispose(); '
-                       '$read=[Windows.Forms.Clipboard]::GetImage(); '
-                       '$read.Save($env:CONTOUR_SHOT+".bitmap.png",[Drawing.Imaging.ImageFormat]::Png); $read.Dispose()')
-            verify_paste(output / 'canvas.png.bitmap.png')
+                       '[Windows.Forms.Clipboard]::SetImage($image); $image.Dispose()')
+            verify_paste('bitmap')
             powershell('$stream=[IO.MemoryStream]::new([IO.File]::ReadAllBytes($env:CONTOUR_SHOT)); '
                        '[Windows.Forms.Clipboard]::SetData("PNG",$stream); $stream.Dispose()')
         else:
             subprocess.run(['xclip', '-selection', 'clipboard', '-t', 'image/png', '-i', original], check=True)
-        verify_paste(original)
+        verify_paste('PNG')
 finally:
     if process.poll() is None:
         app('do', 'window.close', check=False)

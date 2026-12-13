@@ -83,6 +83,8 @@ def _windows_image():
     user.RegisterClipboardFormatW.restype = wintypes.UINT
     user.IsClipboardFormatAvailable.argtypes = [wintypes.UINT]
     user.IsClipboardFormatAvailable.restype = wintypes.BOOL
+    user.EnumClipboardFormats.argtypes = [wintypes.UINT]
+    user.EnumClipboardFormats.restype = wintypes.UINT
     user.GetClipboardData.argtypes = [wintypes.UINT]
     user.GetClipboardData.restype = wintypes.HANDLE
     kernel.GlobalSize.argtypes = [wintypes.HGLOBAL]
@@ -99,10 +101,15 @@ def _windows_image():
             raise ctypes.WinError(ctypes.get_last_error())
         time.sleep(0.01)
     try:
-        # Prefer original encoded pixels to synthesized bitmaps. Windows supplies
-        # CF_DIBV5 / CF_DIB even for CF_BITMAP; Pillow reads both header layouts.
-        cf_tiff, cf_dib, cf_dibv5 = 6, 8, 17
-        for name in ('PNG', *IMAGE_TYPES, cf_tiff, 'JFIF', 'WebP', cf_dibv5, cf_dib):
+        # Windows lists the source first, then synthesized formats. Its conversion
+        # from a GDI bitmap to DIBV5 can insert 12 bytes before the pixels. Use
+        # DIB for GDI, but retain alpha when the application supplied DIBV5.
+        cf_bitmap, cf_tiff, cf_dib, cf_dibv5 = 2, 6, 8, 17
+        first = user.EnumClipboardFormats(0)
+        while first and first not in (cf_bitmap, cf_dib, cf_dibv5):
+            first = user.EnumClipboardFormats(first)
+        bitmaps = (cf_dibv5, cf_dib) if first == cf_dibv5 else (cf_dib, cf_dibv5)
+        for name in ('PNG', *IMAGE_TYPES, cf_tiff, 'JFIF', 'WebP', *bitmaps):
             fmt = name if isinstance(name, int) else user.RegisterClipboardFormatW(name)
             if not fmt or not user.IsClipboardFormatAvailable(fmt):
                 continue
