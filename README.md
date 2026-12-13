@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="assets/contour.svg" width="360" alt="Contour">
+  <img src="assets/contour.svg" width="400" alt="Contour">
 </h1>
 
 <p align="center"><strong>Draw in Herdr. Share editable D2.</strong></p>
