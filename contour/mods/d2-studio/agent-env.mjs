@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import { normalizePath, volumeRoot } from './paths.js';
@@ -27,5 +29,16 @@ export async function helper(name, args, timeout = 30000) {
   } catch (error) {
     if (error.code === 'ENOENT') throw new Error(`Missing ${program}. Check the Contour desktop prerequisites and runtime installation.`);
     throw new Error(error.stderr?.trim() || error.message);
+  }
+}
+
+export async function withInput(text, run) {
+  const folder = await mkdtemp(join(tmpdir(), 'contour-input-'));
+  try {
+    const input = join(folder, 'input.json');
+    await writeFile(input, text, { mode: 0o600 });
+    return await run(input);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
   }
 }

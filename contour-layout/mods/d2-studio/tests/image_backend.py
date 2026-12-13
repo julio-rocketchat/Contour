@@ -33,9 +33,9 @@ class ImageBackend(unittest.TestCase):
         self.home = Path(temporary.name).resolve()
         self.diagram = self.home / 'résumé 1.d2'
 
-    def batch(self, files):
+    def batch(self, files, *, thumbnail=True, **options):
         job = self.home / 'job.json'
-        job.write_text(json.dumps({'files': list(map(str, files)), 'thumbnail': True}), encoding='utf-8')
+        job.write_text(json.dumps({'files': list(map(str, files)), 'thumbnail': thumbnail, **options}), encoding='utf-8')
         return invoke('image_assets.py', 'batch', job, '', self.home, CACHE)
 
     def test_bundled_icon_thumbnails(self):
@@ -82,6 +82,69 @@ class ImageBackend(unittest.TestCase):
             self.assertEqual(image.getpixel((450, 128))[3], 0)
         loaded = invoke('image_assets.py', 'read', self.home / asset['icon'], self.diagram, self.home, CACHE)
         self.assertEqual(loaded, {key: value for key, value in asset.items() if key != 'icon'})
+
+    def test_import_normalizes_only_standalone_background_rules(self):
+        source = self.home / 'icon.svg'
+        original = b'''<svg viewBox="0 0 20 10">
+            <defs><style type="text/css">svg {enable-background:new 0 0 1000 1000}</style></defs>
+            <style><![CDATA[.face{fill:red} svg { enable-background : new 0 0 20 10 ; }
+                svg{enable-background:accumulate} .svg{enable-background:new}
+                g svg{enable-background:new} svg{enable-background:new;stroke:none}]]></style>
+            <rect class="face" width="10" height="10"/>
+        </svg>'''
+        source.write_bytes(original)
+        previous = media.sanitized_svg(original)
+        self.assertIn(b'svg {enable-background:new 0 0 1000 1000}', previous)
+        self.assertEqual(media.sanitized_svg(previous), previous)
+        asset = invoke('image_assets.py', 'import', source, self.diagram, self.home, CACHE)
+        self.assertTrue(asset['normalized'])
+        vector = Path(asset['filePath']).read_bytes()
+        self.assertEqual((self.home / asset['icon']).read_bytes(), vector)
+        self.assertEqual(vector.count(b'<style'), 1)
+        self.assertEqual(vector.count(b'enable-background'), 3)
+        for rule in (b'.face{fill:red}', b'.svg{enable-background:new}', b'g svg{enable-background:new}',
+                     b'svg{enable-background:new;stroke:none}'):
+            self.assertIn(rule, vector)
+        loaded = media.main(['read', source, '', self.home, CACHE])
+        self.assertEqual(loaded['path'], asset['path'])
+        self.assertTrue(loaded['normalized'])
+        batch = self.batch([source, asset['filePath']])
+        self.assertEqual(batch['errors'], [])
+        first, cached = (item['asset'] for item in batch['assets'])
+        self.assertTrue(first['normalized'])
+        self.assertNotIn('normalized', cached)
+        self.assertEqual(first['path'], cached['path'])
+        self.assertEqual(source.read_bytes(), original)
+
+    def test_batch_rasterizes_only_valid_vectors(self):
+        source = self.home / 'icon.svg'
+        original = b'''<svg viewBox="0 0 4.5 2.25">
+            <style>svg{enable-background:new}.face{fill:#123456}</style>
+            <rect class="face" width="2.25" height="2.25"/>
+        </svg>'''
+        source.write_bytes(original)
+        raster = self.home / 'small.png'
+        Image.new('RGBA', (7, 3), 'blue').save(raster)
+        unsafe = self.home / 'unsafe.svg'
+        unsafe.write_bytes(b'<svg><style>svg {enable-background:url(https://example.invalid)}</style></svg>')
+        batch = self.batch([unsafe, source, raster], thumbnail=False, rasterize=True)
+        self.assertEqual([item['file'] for item in batch['errors']], [str(unsafe)])
+        self.assertEqual([item['file'] for item in batch['assets']], [str(source), str(raster)])
+        asset, unchanged = (item['asset'] for item in batch['assets'])
+        self.assertEqual(unchanged, media.process(raster, None, self.home, CACHE))
+        self.assertEqual(asset['mime'], 'image/png')
+        self.assertNotIn('normalized', asset)
+        self.assertNotIn('displayPath', asset)
+        self.assertNotIn('thumbnailPath', asset)
+        path = Path(asset['filePath'])
+        self.assertEqual(path, self.home / asset['path'])
+        self.assertEqual(asset['path'], f'{CACHE}/{hashlib.sha256(path.read_bytes()).hexdigest()}.png')
+        with Image.open(path) as image:
+            self.assertEqual(image.size, (2048, 1024))
+            self.assertEqual((asset['width'], asset['height']), image.size)
+            self.assertEqual(image.getpixel((512, 512)), (18, 52, 86, 255))
+            self.assertEqual(image.getpixel((1536, 512))[3], 0)
+        self.assertEqual(source.read_bytes(), original)
 
     def test_fractional_units_and_implicit_viewport(self):
         for attrs, expected in [('viewBox="0 0 7 14"', (7, 14)),

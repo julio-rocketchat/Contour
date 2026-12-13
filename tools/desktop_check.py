@@ -89,6 +89,7 @@ def check(home):
         stream.write(image, 'nested/arrow.svg')
     assert catalog('import-zip', archive)['total'] == expected + 2
     assert catalog('load')['total'] == expected + 2
+    subprocess.run(['node', '--test', mod / 'tests/d2-images.integration.mjs'], check=True, env=env)
     if sys.platform != 'darwin':
         for test in ('image_backend.py', 'export_backend.py'):
             subprocess.run([python, '-B', '-X', 'utf8', mod / 'tests' / test], check=True, env=env)

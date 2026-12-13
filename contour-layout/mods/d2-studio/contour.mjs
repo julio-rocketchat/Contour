@@ -12,7 +12,7 @@ import { analyze, improve } from './quality.js';
 import { PALETTES } from './design.js';
 import { resolveImagePath } from './image-paths.js';
 import { request, sessions } from './live-client.mjs';
-import { searchIcons, placeIcon } from './icons.mjs';
+import { searchIcons, iconFile, portableImages } from './icons.mjs';
 
 const help = `Contour | plain D2 files and opt-in live canvas reviews
 
@@ -101,12 +101,13 @@ async function readOps(arg, path, theme) {
   if (!arg) throw new Error('Provide --ops JSON, --ops @file.json or --ops - for stdin.');
   const ops = JSON.parse(arg === '-' ? await text(process.stdin) : arg.startsWith('@') ? await readFile(arg.slice(1),'utf8') : arg);
   if (!Array.isArray(ops) || !ops.length) throw new Error('Expected a non-empty array of operations.');
-  const icons = new Map();
-  for (const op of ops) if (op?.icon && ['add','update'].includes(op.op)) {
-    if (!icons.has(op.icon)) icons.set(op.icon, await placeIcon(op.icon,path,theme));
-    op.icon = icons.get(op.icon);
-  }
-  return ops;
+  const files = new Map(), placements = ops.filter(op => op?.icon && ['add','update'].includes(op.op));
+  for (const {icon} of placements) if (!files.has(icon)) files.set(icon, await iconFile(icon,path,theme));
+  const unique = [...new Set(files.values())];
+  const assets = await portableImages.prepare(unique,path,'copy');
+  const imported = new Map(unique.map((file,i)=>[file,assets[i]]));
+  for (const op of placements) op.icon = imported.get(files.get(op.icon)).icon;
+  return {operations:ops, assets};
 }
 
 async function publish(path, source, expected) {
@@ -221,11 +222,19 @@ async function main(argv) {
   if (extname(target).toLowerCase() !== '.d2') throw new Error('Use a .d2 destination.');
   if (dirname(target) !== dirname(path)) throw new Error('Keep a copy beside its source to preserve asset paths.');
   assertEditable(source);
-  const operations = opts.fix ? undefined : await readOps(opts.ops,target,opts.theme);
-  if (command === 'propose') return request(state.session,{action:'propose',revision,operations,fix:opts.fix,ids,title:opts.title});
-  const next = opts.fix ? improve(source,ids) : applyOperations(source,operations);
+  const {operations,assets} = opts.fix ? {assets:[]} : await readOps(opts.ops,target,opts.theme);
+  const rasterized = assets.filter(asset=>asset.rasterized).map(asset=>asset.icon);
+  const imports = rasterized.length ? {rasterized} : {};
+  if (command === 'propose') {
+    const proposal = await request(state.session,{action:'propose',revision,operations,fix:opts.fix,ids,title:opts.title});
+    return {...proposal,...imports};
+  }
+  const candidate = opts.fix ? improve(source,ids) : applyOperations(source,operations);
+  const checked = new Map(assets.map(asset=>[resolveImagePath(asset.icon,target),asset]));
+  const {source:next,notices} = await portableImages.document(candidate,target,'repair',target,checked);
   validate(next,target,live && !state.saved);
-  const result = {path:target, revision, changed:source!==next, issues:await diagnostics(next,target)};
+  const result = {path:target, revision, changed:source!==next, issues:await diagnostics(next,target), ...imports,
+    ...(notices.length && {imageNotices:notices})};
   if (command === 'preview') {
     result.preview = await draw('render',next,target,undefined,opts);
     return result;

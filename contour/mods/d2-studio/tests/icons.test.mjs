@@ -10,7 +10,7 @@ const home = await mkdtemp(join(tmpdir(), 'contour-icons-'));
 after(() => rm(home, { recursive: true, force: true }));
 const previous = process.env.HERDR_APP_HOME;
 process.env.HERDR_APP_HOME = home;
-const { searchIcons, placeIcon } = await import('../icons.mjs');
+const { searchIcons, iconFile } = await import('../icons.mjs');
 if (previous === undefined) delete process.env.HERDR_APP_HOME;
 else process.env.HERDR_APP_HOME = previous;
 
@@ -43,13 +43,13 @@ test('icon pagination counts all matches before slicing and exposes both artwork
 
 test('placement refuses remote sources, unknown pack IDs and redirected asset folders', async () => {
   const diagram = join(home, 'Team diagram.d2');
-  await assert.rejects(placeIcon('https://example.org/a.svg', diagram), /local image/);
-  await assert.rejects(placeIcon('file://server/path.svg', diagram), /local image/);
-  await assert.rejects(placeIcon('unknown:icon', diagram), /Unknown icon ID/);
-  await assert.rejects(placeIcon('security:user-round', 'relative.d2'), /absolute diagram/);
+  await assert.rejects(iconFile('https://example.org/a.svg', diagram), /local image/);
+  await assert.rejects(iconFile('file://server/path.svg', diagram), /local image/);
+  await assert.rejects(iconFile('unknown:icon', diagram), /Unknown icon ID/);
+  await assert.rejects(iconFile('security:user-round', 'relative.d2'), /absolute diagram/);
   await symlink(home, diagram + '.assets', 'junction');
-  await assert.rejects(placeIcon('kubernetes:pod', diagram), /symbolic link/);
-  await assert.rejects(placeIcon('./local.svg', diagram), /symbolic link/);
+  await assert.rejects(iconFile('kubernetes:pod', diagram), /symbolic link/);
+  await assert.rejects(iconFile('./local.svg', diagram), /symbolic link/);
 });
 
 test('installed index cannot reference a metadata page outside the icon library', async () => {

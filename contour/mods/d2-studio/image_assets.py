@@ -268,7 +268,7 @@ class _SVGValidator:
                 _unsafe('aggregate stylesheet/fragment expansion is too complex.')
 
 
-def _dimensions(root):
+def _dimensions(root, limit=None):
     viewbox = root.get('viewBox')
     reference = (300, 150)
     if viewbox is not None:
@@ -298,20 +298,45 @@ def _dimensions(root):
             root.set(key, str(value))
     dimensions = tuple(map(math.ceil, size))
     check_size(*dimensions)
-    return dimensions
+    return dimensions if limit is None else _scaled(*size, limit)
 
 
-def _prepare_svg(data):
+# D2 rejects this obsolete rule. Match only a complete rule in an already
+# validated, flat stylesheet, never a selector suffix or a mixed declaration.
+_BACKGROUND_RULE = re.compile(r'(?:^|(?<=\}))\s*svg\s*\{\s*enable-background\s*:[^;{}]*(?:;\s*)?\}', re.I)
+
+
+def _normalize_svg_styles(root):
+    changed = False
+    empty = set()
+    for style in root.iter('style'):
+        css, count = _BACKGROUND_RULE.subn('', style.text or '')
+        if count:
+            changed = True
+            style.text = css
+            if not css.strip():
+                empty.add(style)
+    if empty:
+        for parent in root.iter():
+            if parent.find('style') is not None:
+                parent[:] = [child for child in parent if child not in empty]
+    return changed
+
+
+def _prepare_svg(data, *, normalize=False, limit=None):
     root = _parse_svg(data)
     _SVGValidator().validate(root)
-    size = _dimensions(root)
+    size = _dimensions(root, limit)
     # Emit namespaces last, including on the first pass when dimensions are inferred.
     root.set('xmlns', SVG_NS)
     root.set('xmlns:xlink', XLINK_NS)
     encoded = XML.tostring(root, encoding='utf-8')
     if len(encoded) > MAX_SVG:
         _unsafe('sanitized SVG exceeds 4 MiB.')
-    return encoded, size
+    normalized = normalize and b'<style' in encoded and _normalize_svg_styles(root)
+    if normalized:
+        encoded = XML.tostring(root, encoding='utf-8')
+    return encoded, size, normalized
 
 
 def sanitized_svg(data: bytes) -> bytes:
@@ -424,7 +449,8 @@ def _write_asset(path, data):
         raise ValueError('An image asset already exists with unexpected contents: ' + str(path))
 
 
-def import_bytes(data, diagram, home, cache_directory='data/d2-studio-images', *, thumbnail=False, svg=False):
+def import_bytes(data, diagram, home, cache_directory='data/d2-studio-images', *, thumbnail=False, svg=False,
+                 rasterize=False):
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError('Choose a regular image file of at most 40 MiB.')
     cache = Path(cache_directory)
@@ -434,8 +460,13 @@ def import_bytes(data, diagram, home, cache_directory='data/d2-studio-images', *
     prefix = data[:1024].decode('utf-8', 'replace').lstrip('\ufeff \n\t\r')
     svg = svg or prefix.startswith('<') or data.startswith((b'\xff\xfe', b'\xfe\xff'))
     if svg:
-        encoded, size = _prepare_svg(data)
-        preview = render_svg(encoded, *_scaled(*size, 128 if thumbnail else 512))
+        encoded, size, normalized = _prepare_svg(data, normalize=True, limit=2048 if rasterize else None)
+        preview = None
+        if thumbnail or not rasterize:
+            preview = render_svg(encoded, *_scaled(*size, 128 if thumbnail else 512))
+        if rasterize:
+            encoded = render_svg(encoded, *size)
+            svg = False
     else:
         encoded, size, preview = _raster(data, thumbnail)
     digest = hashlib.sha256(encoded).hexdigest()
@@ -444,6 +475,8 @@ def import_bytes(data, diagram, home, cache_directory='data/d2-studio-images', *
     _write_asset(home / relative, encoded)
     result = {'path': relative.as_posix(), 'filePath': str(home / relative), 'width': size[0], 'height': size[1],
               'mime': 'image/svg+xml' if svg else 'image/png'}
+    if svg and normalized:
+        result['normalized'] = True
     if preview is not None:
         relative = cache / (digest + ('-thumb-128.png' if thumbnail else '-display-512.png'))
         _write_asset(home / relative, preview)
@@ -456,10 +489,11 @@ def import_bytes(data, diagram, home, cache_directory='data/d2-studio-images', *
     return result
 
 
-def process(file, diagram, home, cache_directory, thumbnail=False):
+def process(file, diagram, home, cache_directory, thumbnail=False, *, rasterize=False):
     path = Path(file)
     data = _read_file(path, MAX_BYTES, 'Choose a regular image file of at most 40 MiB.')
-    return import_bytes(data, diagram, home, cache_directory, thumbnail=thumbnail, svg=path.suffix.lower() == '.svg')
+    return import_bytes(data, diagram, home, cache_directory, thumbnail=thumbnail,
+                        svg=path.suffix.lower() == '.svg', rasterize=rasterize)
 
 
 def main(args):
@@ -481,7 +515,8 @@ def main(args):
         try:
             if not Path(item).is_absolute():
                 raise ValueError('Batch image paths must be absolute.')
-            asset = process(item, None, home, cache, thumbnail=job.get('thumbnail') is True)
+            asset = process(item, None, home, cache, thumbnail=job.get('thumbnail') is True,
+                            rasterize=job.get('rasterize') is True)
             assets.append({'file': item, 'asset': asset})
         except (ValueError, OSError, RuntimeError) as exc:
             errors.append({'file': item, 'error': str(exc)[:2048]})

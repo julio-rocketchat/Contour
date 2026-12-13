@@ -22,6 +22,13 @@ env.update(HERDR_APP_HOME=str(home), HERDR_APP_NO_UPDATE='1', HERDR_TELEMETRY='0
            XDG_DATA_HOME=str(profile / 'data'), XDG_STATE_HOME=str(profile / 'state'))
 fixture = profile / 'Delivery & 配送.d2'
 shutil.copyfile(Path(__file__).resolve().parents[1] / 'examples/canvas/delivery.d2', fixture)
+# Old drawings may reference SVGs that validate as D2 but fail scene import.
+legacy = profile / 'legacy.svg'
+legacy.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48">'
+                  '<style>svg {enable-background:new 0 0 48 48}</style>'
+                  '<circle cx="24" cy="24" r="20" fill="#ed7916"/></svg>', encoding='utf-8')
+with fixture.open('a', encoding='utf-8') as stream:
+    stream.write('\ntest.icon: "./legacy.svg"\n')
 layout = {'id': 'surface', 'type': 'block', 'titlebar': 'none',
           'content': {'mod': 'd2-studio', 'props': {'path': str(fixture), 'transient': True}}}
 with (home / 'layouts/proof.json').open('x', encoding='utf-8') as stream:
@@ -97,12 +104,14 @@ def check_live():
     candidate = output / 'candidate.png'
     proposed = live('preview', '--ops', ops, '--revision', state['revision'], '-o', candidate)
     assert proposed['changed'] and proposed['revision'] == state['revision']
+    assert any('legacy.svg' in notice for notice in proposed['imageNotices'])
     with Image.open(candidate) as image:
         assert image.format == 'PNG' and image.width == proposed['preview']['width']
     untouched = live('inspect', '--source')
     assert not untouched['pending'] and untouched['source'] == state['source'] and fixture.read_bytes() == original
     assert untouched['selection'] == ['compile'] and untouched['revision'] == state['revision']
-    assert live(*proposal)['pending']
+    review = live(*proposal)
+    assert review['pending'] and review['imageNotices'] == proposed['imageNotices']
     blocked = profile / 'blocked.png'
     assert 'pending' in live('preview', '--ops', ops, '--revision', state['revision'], '-o', blocked, fail=True)
     assert not blocked.exists()
@@ -116,6 +125,7 @@ def check_live():
     wait_for(lambda: not live('inspect')['pending'])
     changed = live('inspect')
     assert changed['counts'] == {key: n + 1 for key, n in state['counts'].items()}
+    assert './legacy.svg' not in live('inspect', '--source')['source']
     assert 'changed' in live(*proposal, fail=True)
     assert 'changed' in live('preview', '--ops', ops, '--revision', state['revision'], '-o', blocked, fail=True)
     assert not blocked.exists()
@@ -147,6 +157,7 @@ try:
     capture('obsidian', (16, 17, 19))
     app('do', 'd2-studio.split')
     capture('split', (255, 255, 255))
+    assert b'./legacy.svg' in fixture.read_bytes() and b'enable-background' in legacy.read_bytes()
     if os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
         # Never change a developer's clipboard. Exercise the real OS on disposable runners.
         original = output / 'canvas.png'

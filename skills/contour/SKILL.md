@@ -78,6 +78,7 @@ Run `contour --help` for the installed syntax. The CLI needs Node.js 24+ and D2 
 - Keep real relationships and arrow directions intact. Give each connector a short, meaningful label. Copy indexed IDs exactly for parallel arrows, for example `{"op":"update","id":"(api -> db)[0]","labelOffset":{"x":0,"y":-8}}`.
 - Match nearby font sizes, spacing, fills and corner radii. Align related rows. Leave room for arrowheads and labels. Avoid color as the only distinction. Check contrast, clipping and crossings at the intended reading size.
 - Use a returned icon ID or a trusted local path in `icon`, never a remote URL. Follow the [asset search order](design/iconography.md). Importing icons can create neighboring `.assets` files even during previews. Keep them with the D2.
+- `live preview` and `live propose` check SVG compatibility with D2. Inspect `imageNotices` and `rasterized` when present. A valid diagram can still have an incompatible SVG. Keep compatible vectors, disclose PNG substitutions, and resolve missing images before proposing. For an older file, use **D2 · Auto layout** with its assets for a portable copy. Never replace the original image by hand.
 - Visual validation reports IDs and locations. Exit 2 means visual errors; crossings can be warnings. Exit 1 indicates a command or D2 error. Read the diagnostics. Do not flatten unsupported D2 or silently drop constructs to make validation pass.
 
 ## Work on a standalone file

@@ -34,7 +34,13 @@ export class Review {
   async propose(request, cx) {
     this.requireIdle();
     const v = this.view, base = v.source, revision = v.live.token;
-    const next = request.fix ? improve(base, request.ids) : applyOperations(base, request.operations);
+    const candidate = request.fix ? improve(base, request.ids) : applyOperations(base, request.operations);
+    // Check legacy assets too. Repairs are part of the reviewed source, never a
+    // mutation of the open document, its assets or its undo history.
+    const {source:next, notices} = request.nonce
+      ? await v.imageStore.d2.document(candidate, v.documentPath, 'repair')
+      : {source:candidate, notices:[]};
+    if (revision !== v.live.token || base !== v.source) throw new Error('The review is stale. Inspect the canvas again.');
     const changed = next !== base;
     const graph = parseDocument(next), issues = analyze(graph);
     if (!changed && !issues.length) {
@@ -54,6 +60,7 @@ export class Review {
       const details = Object.entries(fields).map(([field,value]) => `${field}: ${JSON.stringify(value)}`);
       return [`${op} ${name}`, ...details].join(' · ');
     });
+    summary.push(...notices);
     const title = request.title?.trim() || (request.fix ? 'Layout review' : 'Agent proposal');
     const before = parseDocument(base);
     for (const n of before.nodes) n.imageState = v.nodeById.get(n.id)?.imageState;
@@ -62,7 +69,8 @@ export class Review {
       session:request.nonce ? v.live.id : null, original:false, details:!changed };
     v.focus.focus();
     cx.notify();
-    return { pending:true, title, changed, issues, review:'Review in Contour and choose Apply or Discard.' };
+    return { pending:true, title, changed, issues, ...(notices.length && {imageNotices:notices}),
+      review:'Review in Contour and choose Apply or Discard.' };
   }
 
   close(cx) {

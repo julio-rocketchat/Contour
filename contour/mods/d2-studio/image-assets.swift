@@ -192,6 +192,26 @@ func sanitizedSVG(_ data: Data) throws -> Data {
     return Data(root.xmlString.utf8)
 }
 
+// D2 rejects this legacy standalone rule. Only edit validated stylesheets on
+// import; export must still accept the original bytes of older cached SVGs.
+func preparedSVG(_ data: Data) throws -> (data: Data, normalized: Bool) {
+    let sanitized = try sanitizedSVG(data)
+    guard sanitized.range(of: Data("<style".utf8)) != nil else { return (sanitized, false) }
+    let document = try XMLDocument(data: sanitized, options: [.nodeLoadExternalEntitiesNever])
+    let rule = try NSRegularExpression(pattern: #"(?i)(?:^|(?<=\}))\s*svg\s*\{\s*enable-background\s*:[^;{}]*+;?\s*\}"#)
+    var changed = false
+    for style in try document.nodes(forXPath: "//*[local-name()='style']") {
+        guard style.children?.allSatisfy({ $0.kind == .text }) == true, let css = style.stringValue else { continue }
+        let remaining = rule.stringByReplacingMatches(in: css, range: NSRange(css.startIndex..., in: css), withTemplate: "")
+        guard remaining != css else { continue }
+        if remaining.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { style.detach() }
+        else { style.stringValue = remaining }
+        changed = true
+    }
+    guard changed, let root = document.rootElement() else { return (sanitized, false) }
+    return (Data(root.xmlString.utf8), true)
+}
+
 func checkSize(_ width: Int, _ height: Int) throws {
     guard width > 0, height > 0, width <= 8192, height <= 8192,
           width * height <= maxPixels else {
@@ -245,20 +265,20 @@ func pngData(_ image: CGImage) throws -> Data {
     return png as Data
 }
 
-func renderThumbnail(_ image: NSImage, width: Int, height: Int) throws -> Data {
+func renderPNG(_ image: NSImage, width: Int, height: Int) throws -> Data {
     guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
         bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-        throw ImageFailure("Could not allocate the image thumbnail.")
+        throw ImageFailure("Could not allocate the image bitmap.")
     }
     NSGraphicsContext.saveGraphicsState()
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
     image.draw(in: CGRect(x: 0, y: 0, width: width, height: height), from: .zero, operation: .copy, fraction: 1)
-    guard let bitmap = context.makeImage() else { throw ImageFailure("Could not render the image thumbnail.") }
+    guard let bitmap = context.makeImage() else { throw ImageFailure("Could not render the image bitmap.") }
     return try pngData(bitmap)
 }
 
-func process(_ file: String, diagram: String?, home: String, cacheDirectory: String, thumbnail: Bool) throws -> [String: Any] {
+func process(_ file: String, diagram: String?, home: String, cacheDirectory: String, thumbnail: Bool, rasterize: Bool = false) throws -> [String: Any] {
     let input = URL(fileURLWithPath: file).standardizedFileURL
     let info = try input.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
     guard info.isRegularFile == true, let size = info.fileSize, size > 0, size <= maxBytes else {
@@ -270,15 +290,28 @@ func process(_ file: String, diagram: String?, home: String, cacheDirectory: Str
     let prefix = String(decoding: data.prefix(1024), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     let isSVG = input.pathExtension.lowercased() == "svg" || prefix.hasPrefix("<") || prefix.hasPrefix("\u{feff}<") ||
         data.starts(with: [0xff, 0xfe]) || data.starts(with: [0xfe, 0xff])
+    let vector = isSVG && !rasterize
+    var normalized = false
     let encoded: Data, width: Int, height: Int, native: NSImage
     if isSVG {
-        encoded = try sanitizedSVG(data)
-        guard let image = NSImage(data: encoded), image.size.width.isFinite, image.size.height.isFinite,
+        let svg = try preparedSVG(data)
+        normalized = svg.normalized
+        guard let image = NSImage(data: svg.data), image.size.width.isFinite, image.size.height.isFinite,
               image.size.width > 0, image.size.height > 0, image.size.width <= 8192, image.size.height <= 8192 else {
             throw ImageFailure("The sanitized SVG could not be decoded or has invalid dimensions.")
         }
-        width = Int(ceil(image.size.width)); height = Int(ceil(image.size.height))
-        try checkSize(width, height)
+        let size = image.size
+        let sourceWidth = Int(ceil(size.width)), sourceHeight = Int(ceil(size.height))
+        try checkSize(sourceWidth, sourceHeight)
+        if rasterize {
+            let longest = max(size.width, size.height)
+            width = max(1, Int((size.width / longest * 2048).rounded()))
+            height = max(1, Int((size.height / longest * 2048).rounded()))
+            encoded = try renderPNG(image, width: width, height: height)
+        } else {
+            width = sourceWidth; height = sourceHeight
+            encoded = svg.data
+        }
         native = image
     } else {
         let image = try decodeImage(data)
@@ -287,16 +320,17 @@ func process(_ file: String, diagram: String?, home: String, cacheDirectory: Str
         native = NSImage(cgImage: image, size: NSSize(width: width, height: height))
     }
     let hash = SHA256.hash(data: encoded).map { String(format: "%02x", $0) }.joined()
-    let filename = "\(hash).\(isSVG ? "svg" : "png")", relativeCache = "\(cacheDirectory)/\(filename)"
+    let filename = "\(hash).\(vector ? "svg" : "png")", relativeCache = "\(cacheDirectory)/\(filename)"
     let cache = URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(relativeCache)
     try writeAsset(encoded, to: cache)
     var result: [String: Any] = ["path": relativeCache, "filePath": cache.path, "width": width, "height": height,
-        "mime": isSVG ? "image/svg+xml" : "image/png"]
+        "mime": vector ? "image/svg+xml" : "image/png"]
+    if normalized { result["normalized"] = true }
     // GPUI's full-color image loader rasterizes SVGs at their intrinsic size.
     // Keep the vector for export, but give the canvas a higher-resolution bitmap.
-    if isSVG && !thumbnail {
+    if vector && !thumbnail {
         let scale = 512.0 / Double(max(width, height))
-        let display = try renderThumbnail(native, width: max(1, Int((Double(width) * scale).rounded())),
+        let display = try renderPNG(native, width: max(1, Int((Double(width) * scale).rounded())),
             height: max(1, Int((Double(height) * scale).rounded())))
         let relative = "\(cacheDirectory)/\(hash)-display-512.png"
         try writeAsset(display, to: URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(relative))
@@ -304,7 +338,7 @@ func process(_ file: String, diagram: String?, home: String, cacheDirectory: Str
     }
     if thumbnail {
         let scale = isSVG ? 128.0 / Double(max(width, height)) : min(1, 128.0 / Double(max(width, height)))
-        let small = try renderThumbnail(native, width: max(1, Int((Double(width) * scale).rounded())),
+        let small = try renderPNG(native, width: max(1, Int((Double(width) * scale).rounded())),
             height: max(1, Int((Double(height) * scale).rounded())))
         let relative = "\(cacheDirectory)/\(hash)-thumb-128.png"
         try writeAsset(small, to: URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(relative))
@@ -333,10 +367,13 @@ func main() throws {
               let job = try JSONSerialization.jsonObject(with: Data(contentsOf: jobURL)) as? [String: Any],
               let files = job["files"] as? [String], files.count <= 4096 else { throw ImageFailure("Invalid or oversized icon batch job.") }
         var assets = [[String: Any]](), errors = [[String: String]]()
+        let thumbnail = job["thumbnail"] as? Bool == true, rasterize = job["rasterize"] as? Bool == true
         for file in files {
             do {
                 guard file.hasPrefix("/") else { throw ImageFailure("Batch image paths must be absolute.") }
-                let asset = try autoreleasepool { try process(file, diagram: nil, home: args[4], cacheDirectory: args[5], thumbnail: job["thumbnail"] as? Bool == true) }
+                let asset = try autoreleasepool {
+                    try process(file, diagram: nil, home: args[4], cacheDirectory: args[5], thumbnail: thumbnail, rasterize: rasterize)
+                }
                 assets.append(["file": file, "asset": asset])
             } catch { errors.append(["file": file, "error": error.localizedDescription]) }
         }

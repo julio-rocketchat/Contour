@@ -1,4 +1,5 @@
-import { helper } from "./platform.js";
+import { helper, withInput } from "./platform.js";
+import { d2Images } from "./d2-images.js";
 import { isAbsolutePath } from "./paths.js";
 import { resolveImagePath } from "./image-paths.js";
 
@@ -12,14 +13,15 @@ export function imageSize(asset) {
 export class ImageStore {
   constructor(home, cx) {
     this.home = home;
+    this.d2 = d2Images(home, helper, withInput);
     this.cx = cx;
     this.records = new Map();
     this.closed = false;
   }
 
-  async process(action, file, diagramPath) {
+  async read(file, diagramPath) {
     if (!isAbsolutePath(file)) throw new Error("Choose an absolute local image path.");
-    return JSON.parse(await helper("image_assets", [action, file, diagramPath, this.home, "data/d2-studio-images"]));
+    return JSON.parse(await helper("image_assets", ["read", file, diagramPath, this.home, "data/d2-studio-images"]));
   }
 
   state(icon, diagramPath) {
@@ -30,7 +32,7 @@ export class ImageStore {
     if (record) return record;
     record = { asset: null, error: null, loading: true, promise: null };
     this.records.set(file, record);
-    record.promise = this.process("read", file, diagramPath).then(asset => {
+    record.promise = this.read(file, diagramPath).then(asset => {
       record.asset = asset;
       return asset;
     }, error => {
@@ -42,7 +44,7 @@ export class ImageStore {
   }
 
   async importFile(file, diagramPath, sourcePath = diagramPath) {
-    const asset = await this.process("import", resolveImagePath(file, sourcePath), diagramPath);
+    const [asset] = await this.d2.prepare([resolveImagePath(file, sourcePath)], diagramPath, "copy");
     const record = { asset, error: null, loading: false, promise: Promise.resolve(asset) };
     this.records.set(resolveImagePath(asset.icon, diagramPath), record);
     return asset;

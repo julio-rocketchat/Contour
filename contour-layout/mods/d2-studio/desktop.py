@@ -7,6 +7,7 @@ import subprocess
 import sys
 import re
 import secrets
+import json
 
 
 def rename_new(source, target):
@@ -22,7 +23,7 @@ def rename_new(source, target):
         subprocess.run(['swift', str(Path(__file__).with_name('rename-file.swift')), source, target], check=True)
 
 
-def run_d2(source, directory, seconds, create, *args):
+def d2_executable():
     # A Windows .cmd shim would pass the document's filenames through cmd.exe.
     executable = shutil.which('d2.exe' if os.name == 'nt' else 'd2')
     if not executable and sys.platform == 'darwin':
@@ -30,12 +31,17 @@ def run_d2(source, directory, seconds, create, *args):
         executable = shutil.which('d2', path='/opt/homebrew/bin:/usr/local/bin')
     if not executable:
         raise ValueError('Install the D2 CLI and restart Herdr with d2 on PATH.')
+    return os.path.abspath(executable)
+
+
+def run_d2(source, directory, seconds, create, *args):
+    executable = d2_executable()
     if create == 'draft':
         Path(directory).mkdir(parents=True, exist_ok=True)
     # Preserve the document directory for relative D2 imports, not for tool lookup.
     with open(source, 'rb') as stream:
         try:
-            return subprocess.run([os.path.abspath(executable), *args], cwd=directory,
+            return subprocess.run([executable, *args], cwd=directory,
                                   stdin=stream, timeout=float(seconds),
                                   creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0).returncode
         except subprocess.TimeoutExpired as error:
@@ -62,6 +68,9 @@ if __name__ == '__main__':
             rename_new(*args)
         elif action == 'd2':
             sys.exit(run_d2(*args))
+        elif action == 'd2-images':
+            from d2_images import prepare
+            print(json.dumps(prepare(*args, d2_executable), ensure_ascii=False))
         else:
             raise ValueError('Unknown desktop operation.')
     except (OSError, ValueError, subprocess.SubprocessError) as error:

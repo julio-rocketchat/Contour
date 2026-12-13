@@ -1,24 +1,11 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { extname, isAbsolute, join } from 'node:path';
-import { helper, home } from './agent-env.mjs';
+import { writeFile } from 'node:fs/promises';
+import { extname, isAbsolute } from 'node:path';
+import { helper, home, withInput } from './agent-env.mjs';
 import { PALETTES } from './design.js';
 import { prepareExport, selectForExport } from './export-scene.js';
 import { resolveImagePath } from './image-paths.js';
 import { assertEditable, nodeKey, parseDocument } from './model.js';
 import { diagramIds } from './operations.js';
-
-// Both native helpers consume file inputs, not diagram contents in argv.
-async function withInput(document, run) {
-  const folder = await mkdtemp(join(tmpdir(), 'contour-render-'));
-  try {
-    const input = join(folder, 'input.json');
-    await writeFile(input, JSON.stringify(document), { mode: 0o600 });
-    return await run(input);
-  } finally {
-    await rm(folder, { recursive: true, force: true });
-  }
-}
 
 async function loadImages(nodes, path) {
   const references = new Map();
@@ -38,7 +25,7 @@ async function loadImages(nodes, path) {
   // Normalize and deduplicate first. A single native process handles the usual
   // diagram; keep larger batches under the helpers' 1 MiB JSON input limit.
   async function load(files) {
-    const result = await withInput({ files }, input => helper('image_assets',
+    const result = await withInput(JSON.stringify({ files }), input => helper('image_assets',
       ['batch', input, '', home, 'data/d2-studio-images'], 120000));
     const { assets, errors } = JSON.parse(result);
     if (errors.length) {
@@ -81,7 +68,7 @@ export async function renderDiagram({ source, path, output, format, theme = 'dar
   if (document.svg && !document.scene.primitives.some(item => item.type === 'image')) {
     await writeFile(output, document.svg, { flag: 'wx' });
   } else {
-    await withInput(document, input => helper('render_export', [input, format, output], 120000));
+    await withInput(JSON.stringify(document), input => helper('render_export', [input, format, output], 120000));
   }
   const { width, height } = document.viewport;
   return { output, format, width: format === 'png' ? Math.ceil(width * scale) : width,

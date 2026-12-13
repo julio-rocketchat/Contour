@@ -1305,7 +1305,8 @@ export default class Contour extends View {
     cx.spawn(async cx => {
       let handedOff = false;
       try {
-        const asset = JSON.parse(await helper("clipboard_image", [this.home, path]));
+        let asset = JSON.parse(await helper("clipboard_image", [this.home, path]));
+        if (asset?.mime === "image/svg+xml") asset = await this.imageStore.importFile(asset.filePath, path);
         this.checkImageDocument(path, source);
         if (asset) {
           const center = position || worldPoint({ x: this.size.width / 2, y: this.size.height / 2 }, this.camera);
@@ -1667,10 +1668,24 @@ export default class Contour extends View {
     if (this.labelEdit) return;
     try {
       const source=this.sharingSource(this.exportSelection && !!this.selectionSize);
-      cx.write_to_clipboard(portable ? autoLayoutSource(source) : source);
-      this.status=portable?"Copied D2 · auto layout":"Copied editable D2";
-      this.flash(this.status,cx);
       this.activeMenu=null;
+      if (!portable) {
+        cx.write_to_clipboard(source);
+        this.status="Copied editable D2";
+        this.flash(this.status,cx);
+      } else {
+        const path=this.documentPath, original=this.source, version=this.documentVersion;
+        cx.spawn(async cx=>{
+          try {
+            const copy=await this.imageStore.d2.document(autoLayoutSource(source),path,"repair");
+            if (version!==this.documentVersion || path!==this.documentPath || original!==this.source) throw new Error("Diagram changed. Copy again.");
+            cx.write_to_clipboard(copy.source);
+            this.status=copy.notices.length ? "Copied portable D2 · include the updated assets folder" : "Copied D2 · auto layout";
+            this.flash(this.status,cx);
+          } catch (error) { this.error=String(error); }
+          cx.notify();
+        });
+      }
     } catch (error) {this.error=String(error);}
     cx.notify();
   }
@@ -1698,9 +1713,9 @@ export default class Contour extends View {
       const stem=this.title.name;
       const path = joinPath(folder,`${stem}-${Date.now()}.${format}`);
       if (format === "d2") {
-        const [copy] = await relocateDocumentImages([autoLayoutSource(source)], documentPath, path, this.imageStore);
-        await this.validateSource(copy, folder);
-        await writeTextFile(path, copy, null);
+        const copy = await this.imageStore.d2.document(autoLayoutSource(source), documentPath, "copy", path);
+        await this.validateSource(copy.source, folder);
+        await writeTextFile(path, copy.source, null);
       } else {
         const colors = PALETTES[this.exportPalette] ?? this.palette;
         await exportDiagram({...graph,imageStore:this.imageStore,documentPath,colors,format,path,background:this.exportBackground,scale:this.exportScale,

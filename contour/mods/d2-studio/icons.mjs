@@ -2,7 +2,8 @@ import { hash } from 'node:crypto';
 import { existsSync, lstatSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { home, mod, helper } from './agent-env.mjs';
+import { home, mod, helper, withInput } from './agent-env.mjs';
+import { d2Images } from './d2-images.js';
 import { PALETTES } from './design.js';
 import { iconAsset, iconKeywords, iconQuery, readIconIndex } from './icon-catalog.js';
 import { resolveImagePath } from './image-paths.js';
@@ -10,6 +11,7 @@ import { normalizePath } from './paths.js';
 
 const qualified = /^[a-z0-9][a-z0-9._-]{0,95}:[a-z0-9][a-z0-9._-]{0,95}$/i;
 const readText = path => readFile(path, 'utf8');
+export const portableImages = d2Images(home, helper, withInput);
 
 function bundledAsset(file) {
   const path = file.replace(/^(?:mods\/d2-studio\/)?icons\//, '');
@@ -81,7 +83,7 @@ export async function searchIcons(query = '', { pack = 'all', category = 'all', 
   return { items, total, limit, offset };
 }
 
-export async function placeIcon(id, diagramPath, theme = 'dark') {
+export async function iconFile(id, diagramPath, theme = 'dark') {
   if (!isAbsolute(diagramPath)) throw new Error('Icon placement requires an absolute diagram path.');
   let source = id;
   if (qualified.test(id)) {
@@ -99,6 +101,5 @@ export async function placeIcon(id, diagramPath, theme = 'dark') {
   if (lstatSync(diagramPath + '.assets', { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new Error('The diagram asset folder must not be a symbolic link.');
   }
-  const result = await helper('image_assets', ['import', file, diagramPath, home, 'data/d2-studio-images']);
-  return JSON.parse(result).icon;
+  return file;
 }

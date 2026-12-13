@@ -82,6 +82,8 @@ If you copied the mod instead of running the installer, run `python3.12 mods/d2-
 3. Choose **Export → Copy source** for the editable original, including canvas positions and editor comments. To use stock Dagre or ELK, choose **Copy portable** or **D2 · Auto layout**. These drop editor positioning and route hints; the layout may change. Pinned D2 coordinates require TALA for external rendering. Include adjacent image assets when sharing a file.
 4. Export SVG, PNG or PDF for a fixed visual. To ask an installed agent for feedback, review the exact D2 snapshot before sending it to a new tab.
 
+Contour keeps compatible SVG icons as vectors. If D2 can't render a valid SVG, Contour uses a transparent PNG with a 2048 px long edge. Split uses cached copies without editing the drawing. A missing or unreadable local image gets a visible marker and warning in Split, not a silent substitution in exports. For older drawings, use **D2 · Auto layout** and share the exported `.d2` file with its `.assets` folder. **Copy source** always preserves the original references.
+
 Drag from a round connector handle to fix the starting side. Drop on a highlighted dot to fix the other side, or inside a shape to let Contour choose as you move it. Hold **⌘** or **Ctrl** to place a free endpoint instead. Moving or aligning an attached arrow keeps its D2 connection intact.
 
 Shapes grow to fit edited labels, including changes made through the CLI. For a fixed visual, Contour checks the full drawing before exporting, even for a selection. If the canvas cannot represent part of your D2, `validate --visual` reports it and visual export stops. **Copy source** still preserves the original D2.
