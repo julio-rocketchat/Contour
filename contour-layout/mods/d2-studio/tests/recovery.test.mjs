@@ -35,7 +35,7 @@ test('renaming a stale draft cannot overwrite newer content or resurrect a disca
 });
 
 test('canvas names preserve punctuation and Unicode, without allowing paths or empty filenames',()=>{
-  assert.equal(diagramName('  São Paulo — v2.1.D2 '),'São Paulo — v2.1');
+  assert.equal(diagramName('  São Paulo - v2.1.D2 '),'São Paulo - v2.1');
   for(const name of [' ','..','.d2','../board','a\\b','a\nb']) assert.throws(()=>diagramName(name));
 });
 

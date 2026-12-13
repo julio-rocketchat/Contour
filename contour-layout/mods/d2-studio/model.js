@@ -74,8 +74,8 @@ function validateMetadata(value) {
     if (!EDGE_METADATA.has(key)) throw new Error(`Unsupported Contour edge metadata field: ${key}.`);
     if (TEXT_METADATA.has(key)) validateText(key, item);
     if (key === "routing" && !["adaptive", "straight", "curved"].includes(item)) throw new Error("Edge routing must be adaptive, straight, or curved.");
-    if (key==="cornerRadius" && (!Number.isFinite(item) || item<0 || item>100)) throw new Error("Corner radius must be 0–100.");
-    if (key==="headSize" && (!Number.isFinite(item) || item<1 || item>50)) throw new Error("Arrowhead size must be 1–50.");
+    if (key==="cornerRadius" && (!Number.isFinite(item) || item<0 || item>100)) throw new Error("Corner radius must be 0-100.");
+    if (key==="headSize" && (!Number.isFinite(item) || item<1 || item>50)) throw new Error("Arrowhead size must be 1-50.");
     if (key==="labelPlate" && typeof item!=="boolean") throw new Error("Invalid label background.");
     if (key === "bend" && (typeof item !== "number" || !Number.isFinite(item))) throw new Error("Edge bend must be a finite number.");
     if ((key === "via" || key === "labelOffset") && item !== null) pointCoordinates(item, `Edge ${key}`);
@@ -628,7 +628,7 @@ function changesToAttributes(changes) {
       values.set("style.opacity",String(value));return;
     }
     if (key === "strokeWidth") {
-      if (!Number.isInteger(value) || value < 0 || value > 15) throw new Error("Stroke width must be 0–15.");
+      if (!Number.isInteger(value) || value < 0 || value > 15) throw new Error("Stroke width must be 0-15.");
       values.set("style.stroke-width", String(value)); return;
     }
     if (key === "dashed" || key === "shadow") {

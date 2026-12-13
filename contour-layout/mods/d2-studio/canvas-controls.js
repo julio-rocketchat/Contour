@@ -46,7 +46,7 @@ export function selectionBar(view, colors) {
   if (edge) {
     const next={adaptive:"straight",straight:"curved",curved:"adaptive"}[edge.routing];
     add("arrow","Route: "+edge.routing+" · change to "+next,cx=>view.setRouting(next,cx));
-    add("dash","Toggle dashed line",cx=>view.changeEdge(edge.id,{dash:!edge.dash},cx),div().child(edge.dash?"—":"- -"));
+    add("dash","Toggle dashed line",cx=>view.changeEdge(edge.id,{dash:!edge.dash},cx),div().child(edge.dash?"-":"- -"));
     if (view.size.width>=390) {
       const size=edge.width??1.5;
       add("weight","Cycle line width",cx=>view.changeEdge(edge.id,{width:size<2?2:size<3?3:1},cx),div().w(15).h(Math.min(8,size)).bg(colors.fg));

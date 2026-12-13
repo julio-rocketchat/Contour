@@ -38,7 +38,7 @@ test('Windows diagram names reject devices, alternate streams and invalid compon
   }
   for (const name of ['.', '..', 'a/b', 'a\\b', 'a\0b', 'a\nb']) assert.equal(isValidName(name, true), false);
   assert.equal(isValidName('file ', true), false);
-  assert.equal(diagramName('  São Paulo — COM10.D2  ', true), 'São Paulo — COM10');
+  assert.equal(diagramName('  São Paulo - COM10.D2  ', true), 'São Paulo - COM10');
   assert.throws(() => diagramName('x'.repeat(253), true));
 });
 

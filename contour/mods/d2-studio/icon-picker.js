@@ -409,7 +409,7 @@ export class IconPicker {
     }
     panel.child(grid);
     if (this.library.loaded) panel.child(h_flex().id("icon-pagination").gap(6).items_center().flex_none()
-      .child(div().flex_1().text_size(12).text_color(colors.muted).child(result.total ? `${this.offset + 1}–${Math.min(this.offset + PAGE_SIZE, result.total)} of ${result.total}` : "0 icons"))
+      .child(div().flex_1().text_size(12).text_color(colors.muted).child(result.total ? `${this.offset + 1}-${Math.min(this.offset + PAGE_SIZE, result.total)} of ${result.total}` : "0 icons"))
       .child(button("icon-page-previous", "Previous", cx => { this.offset = Math.max(0, this.offset - PAGE_SIZE); this.selectedId = null; cx.notify(); }, colors).disabled(busy || !this.offset))
       .child(button("icon-page-next", "Next", cx => { this.offset += PAGE_SIZE; this.selectedId = null; cx.notify(); }, colors).disabled(busy || this.offset + PAGE_SIZE >= result.total)));
     if (selected) {
@@ -431,7 +431,7 @@ export class IconPicker {
         { tooltip: "Toggle the thumbnail backdrop for light or dark artwork; diagram colors stay unchanged" }));
       details.child(selectionRow);
       if (this.showDetails) details.child(v_flex().id("icon-expanded-details").gap(3).max_h(88).overflow_y_scroll()
-        .child(div().text_size(11).text_color(colors.muted).child(`${pack?.name || selected.packId} · ${selected.category} · Version ${pack?.version || "—"} · License: ${pack?.license || "Not specified"}`))
+        .child(div().text_size(11).text_color(colors.muted).child(`${pack?.name || selected.packId} · ${selected.category} · Version ${pack?.version || "-"} · License: ${pack?.license || "Not specified"}`))
         .child(div().text_size(11).text_color(colors.muted).child(`Source: ${pack?.source || "Local custom pack"}`))
         .child(div().text_size(11).text_color(colors.muted).child("Artwork colors stay fixed when the UI theme changes."))
         .when(Boolean(selected.tags?.length), element => element.child(div().text_size(11).text_color(colors.muted).child(`Aliases / tags: ${selected.tags.join(", ")}`))));

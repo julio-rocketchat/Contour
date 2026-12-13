@@ -79,7 +79,7 @@ def text(value, field, default='', maximum=512):
 
 def identifier(value, field):
     if not isinstance(value, str) or not ID.fullmatch(value):
-        raise ValueError('Invalid ' + field + ': use 1–96 letters, digits, dots, underscores or hyphens.')
+        raise ValueError('Invalid ' + field + ': use 1-96 letters, digits, dots, underscores or hyphens.')
     return value
 
 
@@ -193,7 +193,7 @@ class Backend:
 
     def icons_metadata(self, raw_icons, pack, builtin=False):
         if not isinstance(raw_icons, list) or not raw_icons or len(raw_icons) > MAX_ICONS:
-            raise ValueError('A pack must contain 1–%d icons.' % MAX_ICONS)
+            raise ValueError('A pack must contain 1-%d icons.' % MAX_ICONS)
         result, seen = [], set()
         for raw in raw_icons:
             if not isinstance(raw, dict):

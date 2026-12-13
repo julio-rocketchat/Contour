@@ -65,7 +65,7 @@ export function appearanceControls(view, item, kind, colors) {
   for (const [field, label] of fields) {
     const mixed = kind === "selection" && item[field] === null;
     const normalized = mixed ? "Mixed" : colorHex(view.colorValue(item, kind, field));
-    const swatch = mixed ? div().size(18).rounded(4).border(1).border_color(colors.border).child("–") : colorSwatch(normalized, colors, 18);
+    const swatch = mixed ? div().size(18).rounded(4).border(1).border_color(colors.border).child("-") : colorSwatch(normalized, colors, 18);
     const control = button(`color-${field}`, `${label} color`, cx => view.colorPicker.open(field, cx), colors, { iconOnly: true })
       .w(132).justify_start().child(swatch).child(div().text_size(12).truncate().child(normalized === "transparent" ? "None" : normalized));
     // The accessible name stays descriptive; the swatch and value are the visible label.

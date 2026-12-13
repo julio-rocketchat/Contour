@@ -16,7 +16,7 @@ export function textControls(view, item, colors) {
     cx => view.applyText({ fontFamily: value }, cx), colors, { selected: item.fontFamily !== null && (item.fontFamily || "sans") === value }));
   controls.child(family);
   controls.child(h_flex().gap(6).items_center()
-    .child(div().tooltip("Font size · 8–100 px").child(Input.new(view.textFields.fontSize).w(58).h(32).px(8).bg(colors.bg).border(1).border_color(colors.border).rounded(6)))
+    .child(div().tooltip("Font size · 8-100 px").child(Input.new(view.textFields.fontSize).w(58).h(32).px(8).bg(colors.bg).border(1).border_color(colors.border).rounded(6)))
     .child(button("text-bold", "Bold", cx => view.applyText({ bold: !item.bold }, cx), colors, { selected: !!item.bold }).font_bold())
     .child(button("text-italic", "Italic", cx => view.applyText({ italic: !item.italic }, cx), colors, { selected: !!item.italic }).italic()));
   const align = h_flex().gap(3);

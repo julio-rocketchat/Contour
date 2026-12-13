@@ -2,21 +2,21 @@
   <img src="assets/contour.svg" width="400" alt="Contour">
 </h1>
 
-<p align="center"><strong>A little space to think — for humans and agents.</strong></p>
+<p align="center"><strong>A little space to think - for humans and agents</strong></p>
 
 Contour is a native diagramming canvas for [Herdr](https://herdr.dev/) on macOS, Linux and Windows. Draw visually, edit the underlying D2, and share diagrams as plain-text files you can version, review and render anywhere.
 
 [Install](#install) · [Try an example](examples/delivery.d2) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
 
-<h3 align="center">Rocket.Chat — Obsidian</h3>
+<h3 align="center">Rocket.Chat - Obsidian</h3>
 
 ![Example Rocket.Chat deployment: Cloudflare proxies HTTPS and secure WebSockets (WSS) between web, desktop and Android clients and the Rocket.Chat server.](assets/rocket-chat-obsidian-https-wss.png)
 
-<h3 align="center">GitOps — Paper</h3>
+<h3 align="center">GitOps - Paper</h3>
 
 ![GitHub Actions publishing to Docker Hub and updating the configuration that Argo CD deploys to Kubernetes](assets/gitops-paper.png)
 
-<h3 align="center">Observability — Midnight</h3>
+<h3 align="center">Observability - Midnight</h3>
 
 ![OpenTelemetry routing metrics, logs and traces to Prometheus, Loki and Tempo for Grafana to query](assets/observability-midnight.png)
 
