@@ -6,9 +6,19 @@
 
 Move a service, drag an arrow label or change a line of source. Contour is a native canvas for [Herdr](https://herdr.dev/) on macOS, Linux and Windows. Your diagram is a text file you can diff, review and render outside the app.
 
-![Contour showing a delivery pipeline](contour/preview.png)
+[Install](#install) · [Try an example](examples/delivery.d2) · [Watch the short tour](assets/tour.webp) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
 
-[Try an example](examples/delivery.d2) · [Watch the short tour](assets/tour.webp) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
+<h3 align="center">Rocket.Chat — Obsidian</h3>
+
+![Web, desktop and Android clients connecting to Rocket.Chat through Cloudflare, with Okta, MongoDB and Amazon S3](assets/rocket-chat-obsidian.png)
+
+<h3 align="center">GitOps — Paper</h3>
+
+![GitHub Actions publishing to Docker Hub and updating the configuration that Argo CD deploys to Kubernetes](assets/gitops-paper.png)
+
+<h3 align="center">Observability — Midnight</h3>
+
+![OpenTelemetry routing metrics, logs and traces to Prometheus, Loki and Tempo for Grafana to query](assets/observability-midnight.png)
 
 ## Install
 
