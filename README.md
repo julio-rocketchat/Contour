@@ -2,9 +2,9 @@
   <img src="assets/contour.svg" width="400" alt="Contour">
 </h1>
 
-<p align="center"><strong>Draw in Herdr. Share editable D2.</strong></p>
+<p align="center"><strong>A little space to think — for humans and agents.</strong></p>
 
-Move a service, drag an arrow label or change a line of source. Contour is a native canvas for [Herdr](https://herdr.dev/) on macOS, Linux and Windows. Your diagram is a text file you can diff, review and render outside the app.
+Contour is a native diagramming canvas for [Herdr](https://herdr.dev/) on macOS, Linux and Windows. Draw visually, edit the underlying D2, and share diagrams as plain-text files you can version, review and render anywhere.
 
 [Install](#install) · [Try an example](examples/delivery.d2) · [Watch the short tour](assets/tour.webp) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
 
