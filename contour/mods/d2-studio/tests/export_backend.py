@@ -4,8 +4,8 @@ import base64
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,10 +27,6 @@ class ExportTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.home = Path(temporary.name) / 'drawing space é'
-        self.mod = self.home / 'mods' / 'd2-studio'
-        self.mod.mkdir(parents=True)
-        for name in ('render_export.py', 'image_assets.py'):
-            shutil.copyfile(MODULE / name, self.mod / name)
         self.cache = self.home / 'data' / 'd2-studio-images'
         self.cache.mkdir(parents=True)
         self.items = []
@@ -50,7 +46,8 @@ class ExportTests(unittest.TestCase):
         scene.write_text(json.dumps(self.document), encoding='utf-8')
         path = destination or self.home / ('out.' + fmt)
         result = subprocess.run([sys.executable, '-B', '-E', '-s', '-X', 'utf8',
-                                 self.mod / 'render_export.py', scene, fmt, path],
+                                 MODULE / 'render_export.py', scene, fmt, path],
+                                env=dict(os.environ, HERDR_APP_HOME=str(self.home)),
                                 capture_output=True, encoding='utf-8', timeout=30)
         self.assertEqual(list(self.home.glob('.d2-export-*.tmp')), [])
         self.assertEqual(result.returncode, 1 if fail else 0, result.stderr)
