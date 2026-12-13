@@ -10,7 +10,7 @@ Move a service, drag an arrow label or change a line of source. Contour is a nat
 
 <h3 align="center">Rocket.Chat — Obsidian</h3>
 
-![Web, desktop and Android clients connecting to Rocket.Chat through Cloudflare, with Okta, MongoDB and Amazon S3](assets/rocket-chat-obsidian.png)
+![Example Rocket.Chat deployment: Cloudflare proxies HTTPS and secure WebSockets (WSS) between web, desktop and Android clients and the Rocket.Chat server.](assets/rocket-chat-obsidian.png)
 
 <h3 align="center">GitOps — Paper</h3>
 
