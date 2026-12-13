@@ -1,17 +1,17 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="contour/mods/d2-studio/contour-dark.svg">
-  <img src="contour/mods/d2-studio/contour-light.svg" width="64" alt="Contour’s Terrain mark">
-</picture>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/contour-dark.svg">
+    <img src="assets/contour-light.svg" width="360" alt="Contour">
+  </picture>
+</h1>
 
-# Contour
-
-**Draw in Herdr. Share editable D2.**
+<p align="center"><strong>Draw in Herdr. Share editable D2.</strong></p>
 
 Move a service, drag an arrow label or change a line of source. Contour is a native canvas for [Herdr](https://herdr.dev/) on macOS. Your diagram is a text file you can diff, review and render outside the app.
 
 ![Contour showing a delivery pipeline](contour/preview.png)
 
-[Try an example](examples/delivery.d2) · [Watch the short tour](assets/tour.gif) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
+[Try an example](examples/delivery.d2) · [Watch the short tour](assets/tour.webp) · [See the layout](contour-layout/preview.png) · [Contribute](CONTRIBUTING.md)
 
 ## Install
 
