@@ -7,7 +7,7 @@ import { invalidateRoutes } from "./geometry.js";
 import { insertTemplate } from "./library.js";
 import { Preview } from "./preview.js";
 import { minimap, presentationBar } from "./navigation.js";
-import { paperLines, paperWeight } from "./paper.js";
+import { paperColor, paperLines, paperWeight } from "./paper.js";
 import { View, div, PathBuilder } from "gpui-kit";
 import { header as workspaceHeader, dock, footer } from "./chrome.js";
 import { h_flex, v_flex, Editor, EditorState, Input, InputState, Textarea, TextareaState } from "gpui-base";
@@ -1383,8 +1383,8 @@ export default class Contour extends View {
       paperLines(kind,camera,size,(x,y,a,b)=>path.move_to(x,y).line_to(a,b),dash=>path.dash_array(dash));
       this.pattern=path.build();this.patternKey=key;
     }
-    const fade=Math.min(1,Math.sqrt(camera.zoom));
-    return window.paint_path(this.pattern,colors.muted).absolute().inset_0().opacity(fade*this.gridStrength/100);
+    const stroke = paperColor(kind, colors, this.gridStrength, camera.zoom);
+    return window.paint_path(this.pattern, stroke).absolute().inset_0();
   }
 
   previewResize(drag, dx, dy, modifiers) {

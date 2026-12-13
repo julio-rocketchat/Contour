@@ -56,7 +56,7 @@ export function sceneToSvg(scene, { background = true, padding = 24 } = {}) {
 
 // The destination is always new: image-free SVG uses the host's null snapshot
 // guard; the native helper publishes all other exports with an exclusive link.
-import { paperLines,paperWeight } from "./paper.js";
+import { paperColor, paperLines, paperWeight } from "./paper.js";
 export async function exportDiagram({ nodes, edges, colors, format, path, background = true, scale = 2, paper="plain", strength=24 }, _cx) {
   if (!["svg", "png", "pdf"].includes(format)) throw new Error("Choose SVG, PNG, or PDF export.");
   if (typeof path !== "string" || !path) throw new Error("Choose an export destination.");
@@ -65,7 +65,7 @@ export async function exportDiagram({ nodes, edges, colors, format, path, backgr
   if (paper!=="plain" && background) {
     const box=viewport(scene),commands=[];
     paperLines(paper,{zoom:1,x:-box.x,y:-box.y},box,(x,y,a,b)=>commands.push(["M",x+box.x,y+box.y],["L",a+box.x,b+box.y]));
-    const stroke="#"+[1,3,5].map(i=>Math.round(parseInt(colors.bg.slice(i,i+2),16)*(1-strength/100)+parseInt(colors.muted.slice(i,i+2),16)*strength/100).toString(16).padStart(2,"0")).join("");
+    const stroke = paperColor(paper, colors, strength);
     scene.primitives.unshift({type:"path",commands,stroke,width:paperWeight(paper),fill:null,dash:null});
   }
   const svg = format === "svg" ? sceneToSvg(scene, { background }) : undefined;

@@ -35,3 +35,17 @@ export function paperLines(kind, camera, size, segment, dash) {
   }
 }
 export function paperWeight(kind) {return kind==="dots" ? 1.4 : kind==="cross" ? 1 : .65;}
+
+// Flatten against the paper once so intersecting strokes never darken each other.
+// Keep the saved Faint / Soft / Defined values as relative strengths.
+export function paperColor(kind, colors, strength, zoom = 1) {
+  const density = kind === "dots" ? 0.4 : kind === "cross" ? 0.32 : 0.25;
+  const alpha = strength / 100 * density * Math.min(1, Math.sqrt(zoom));
+  let stroke = "#";
+  for (let i = 1; i < 7; i += 2) {
+    const bg = parseInt(colors.bg.slice(i, i + 2), 16);
+    const ink = parseInt(colors.muted.slice(i, i + 2), 16);
+    stroke += Math.round(bg + (ink - bg) * alpha).toString(16).padStart(2, "0");
+  }
+  return stroke;
+}
