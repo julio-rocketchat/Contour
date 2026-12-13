@@ -19,9 +19,15 @@ export function basename(path) {
   return end.slice(end.lastIndexOf("/") + 1);
 }
 
+// A leading slash without a drive or share is a POSIX root, not a fully
+// qualified Windows path. Callers resolving Windows assets need the volume.
+export function volumeRoot(path) {
+  return DRIVE.test(path) ? path.slice(0, 3) : SHARE.exec(path)?.[0];
+}
+
 export function dirname(path) {
   path = normalizePath(path);
-  const root = DRIVE.test(path) ? path.slice(0, 3) : SHARE.exec(path)?.[0] ?? (path.startsWith("/") ? "/" : ".");
+  const root = volumeRoot(path) ?? (path.startsWith("/") ? "/" : ".");
   const end = path.replace(/\/+$/, "");
   const slash = end.lastIndexOf("/");
   return slash < root.length ? root : end.slice(0, slash);

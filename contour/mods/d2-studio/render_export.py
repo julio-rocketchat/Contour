@@ -45,14 +45,21 @@ def channel(token, divisor=1):
     return max(0, min(1, number(float(token)) / divisor))
 
 
+def opacity(item):
+    value = number(item['opacity']) if item.get('opacity') is not None else 1
+    if not 0 <= value <= 1:
+        raise ValueError('Opacity must be between 0 and 1.')
+    return value
+
+
 @lru_cache(maxsize=256)
-def color(value):
+def color(value, alpha_scale=1):
     value = value.strip().lower()
     if value in ('none', 'transparent'):
         return skia.ColorTRANSPARENT
     if value.startswith('#') or value in ImageColor.colormap:
         r, g, b, a = ImageColor.getcolor(value, 'RGBA')
-        return skia.ColorSetARGB(a, r, g, b)
+        return skia.ColorSetARGB(int(a * alpha_scale + 0.5), r, g, b)
     match = re.fullmatch(r'(rgba?|hsla?)\(([^()]*)\)', value)
     if not match:
         raise ValueError(f'Unsupported color: {value}')
@@ -70,7 +77,7 @@ def color(value):
                 hue, unit = hue[:-len(suffix)], turns
                 break
         rgb = colorsys.hls_to_rgb(number(float(hue)) / unit % 1, channel(tokens[2]), channel(tokens[1]))
-    return skia.ColorSetARGB(*(int(c * 255 + 0.5) for c in (alpha, *rgb)))
+    return skia.ColorSetARGB(*(int(c * 255 + 0.5) for c in (alpha * alpha_scale, *rgb)))
 
 
 def cached_image(primitive):
@@ -138,15 +145,19 @@ def draw_path(canvas, item):
         if len(command) != count + 1:
             raise ValueError('Invalid scene path command.')
         apply(*(number(n) for n in command[1:]))
+    alpha = opacity(item)
     if item.get('fill') is not None:
-        canvas.drawPath(path, skia.Paint(AntiAlias=True, Color=color(item['fill'])))
+        canvas.drawPath(path, skia.Paint(AntiAlias=True, Color=color(item['fill'], alpha)))
     if item.get('stroke') is None:
         return
     width = number(item['width']) if item.get('width') is not None else 1
     if width < 0:
         raise ValueError('Negative stroke width.')
-    paint = skia.Paint(AntiAlias=True, Color=color(item['stroke']), Style=skia.Paint.kStroke_Style,
-                       StrokeWidth=width, StrokeMiter=10, StrokeCap=skia.Paint.kButt_Cap,
+    # A zero width is invisible in SVG but a device hairline in Skia.
+    if width == 0:
+        return
+    paint = skia.Paint(AntiAlias=True, Color=color(item['stroke'], alpha), Style=skia.Paint.kStroke_Style,
+                       StrokeWidth=width, StrokeMiter=4, StrokeCap=skia.Paint.kButt_Cap,
                        StrokeJoin=skia.Paint.kMiter_Join)
     if item.get('dash'):
         dash = [number(n) for n in item['dash']]
@@ -178,7 +189,7 @@ class TextRenderer:
         style = skia.textlayout.TextStyle()
         style.setFontFamilies(families)
         style.setFontSize(number(item['fontSize']))
-        style.setColor(color(item['color']))
+        style.setColor(color(item['color'], opacity(item)))
         if item.get('italic'):
             style.setFontStyle(skia.FontStyle.BoldItalic() if item.get('bold') else skia.FontStyle.Italic())
         elif item.get('bold'):
@@ -235,13 +246,12 @@ def draw_vector(canvas, rect, data, opacity):
 
 def draw_image(canvas, item, density):
     rect = box(item['box'])
-    opacity = number(item['opacity']) if item.get('opacity') is not None else 1
-    opacity = min(1, max(0, opacity))
+    alpha = opacity(item)
     mime, data = cached_image(item)
-    if rect.isEmpty() or not opacity:
+    if rect.isEmpty() or not alpha:
         return
     if mime == 'image/svg+xml':
-        if draw_vector(canvas, rect, data, opacity):
+        if draw_vector(canvas, rect, data, alpha):
             return
         # Only the unsupported icon is rasterized, not the page. Respect the
         # image decoder's allocation limits even for a very large PDF page.
@@ -259,7 +269,7 @@ def draw_image(canvas, item, density):
         sampling = skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear)
     else:
         sampling = skia.SamplingOptions(skia.CubicResampler.CatmullRom())
-    canvas.drawImageRect(image, rect, sampling, skia.Paint(AntiAlias=True, Alphaf=opacity))
+    canvas.drawImageRect(image, rect, sampling, skia.Paint(AntiAlias=True, Alphaf=alpha))
 
 
 def draw(document, canvas, scale, density):

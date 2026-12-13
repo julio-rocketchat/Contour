@@ -1,56 +1,26 @@
 import { patchNodes, patchEdge } from "./model.js";
-
-// A point may be shared by multiple segments of a parsed D2 chain. Only
-// replace it on the selected edge, never mutate the original metadata.
-function pointPlan(point) {
-  return point && { original: point, preview: { ...point } };
-}
+import { createMove, pointPlan } from "./selection.js";
 
 export function createResize(nodes, edges, nodeIds, edgeIds, box) {
-  const plan = {
-    box: { ...box }, nodes: [], edges: [], overrides: new Map(),
-    minWidth: Math.min(1, box.width || 1), minHeight: Math.min(1, box.height || 1),
-  };
-  const byId = edgeIds.size ? new Map() : null;
-  for (const node of nodes) {
-    byId?.set(node.id, node);
-    if (node.anchor || !nodeIds.has(node.id)) continue;
-    const { x, y, width, height } = node;
-    plan.nodes.push({ node, x, y, width, height });
+  const plan = createMove(nodes, edges, nodeIds, edgeIds);
+  plan.box = { ...box };
+  plan.minWidth = Math.min(1, box.width || 1);
+  plan.minHeight = Math.min(1, box.height || 1);
+  for (const { node, width, height } of plan.nodes) {
+    if (node.anchor) continue;
     if (node.shape === "circle" || node.shape === "square") plan.proportional = true;
     // Apply the editor's size limits to each shape, not the group frame.
     // An imported shape below the minimum must not grow on pointer-down.
     plan.minWidth = Math.max(plan.minWidth, box.width * Math.min(1, 40 / width));
     plan.minHeight = Math.max(plan.minHeight, box.height * Math.min(1, 32 / height));
   }
-  if (!byId) return plan;
-
-  // In hand-edited D2, several arrows can reference one hidden anchor. Move
-  // it once, or split off the picked endpoints if another arrow must stay put.
-  const fixed = new Set(), anchors = new Map();
-  for (const edge of edges) {
-    if (edgeIds.has(edge.id)) continue;
-    if (byId.get(edge.source).anchor) fixed.add(edge.source);
-    if (byId.get(edge.target).anchor) fixed.add(edge.target);
-  }
-  function track(node) {
-    if (!node.anchor) return null;
-    let item = anchors.get(node.id);
-    if (!item) {
-      const split = fixed.has(node.id);
-      item = { node: split ? { ...node } : node, x: node.x, y: node.y, split };
-      anchors.set(node.id, item);
-      plan.nodes.push(item);
+  for (const item of plan.edges) {
+    const { edge, source, target } = item;
+    if (edge.waypoints?.length) {
+      item.waypoints = edge.waypoints;
+      item.preview = edge.waypoints.map(point => ({ ...point }));
     }
-    return item.split ? item : null;
-  }
-  for (const edge of edges) {
     if (!edgeIds.has(edge.id)) continue;
-    const source = byId.get(edge.source), target = byId.get(edge.target);
-    const sourcePoint = track(source), targetPoint = track(target);
-    if (sourcePoint || targetPoint) {
-      plan.overrides.set(edge.id, { source: sourcePoint?.node ?? source, target: targetPoint?.node ?? target });
-    }
     const dx = target.x + (target.anchor ? 0 : target.width / 2) - source.x - (source.anchor ? 0 : source.width / 2);
     const dy = target.y + (target.anchor ? 0 : target.height / 2) - source.y - (source.anchor ? 0 : source.height / 2);
     if (source.anchor && target.anchor) {
@@ -61,10 +31,13 @@ export function createResize(nodes, edges, nodeIds, edgeIds, box) {
         plan.minHeight = Math.max(plan.minHeight, box.height / Math.max(1, Math.abs(dy)));
       }
     }
-    const curved = edge.routing === "curved";
-    if (!sourcePoint && !targetPoint && !curved && !edge.via && !edge.labelOffset) continue;
-    plan.edges.push({ edge, sourcePoint, targetPoint, via: pointPlan(edge.via), offset: pointPlan(edge.labelOffset),
-      bend: edge.bend, dx, dy, span: curved ? Math.hypot(dx, dy) : null });
+    item.offset = pointPlan(edge.labelOffset);
+    if (edge.routing === "curved") {
+      item.bend = edge.bend;
+      item.dx = dx;
+      item.dy = dy;
+      item.span = Math.hypot(dx, dy);
+    }
   }
   return plan;
 }
@@ -86,18 +59,26 @@ export function previewResize(plan, nextBox) {
       node.height = height * sy;
     }
   }
-  for (const { edge, via, offset, bend, dx, dy, span } of plan.edges) {
+  for (const { edge, via, waypoints, preview, offset, bend, dx, dy, span } of plan.edges) {
     if (via) {
       via.preview.x = position(via.original.x, box.x, nextBox.x, sx);
       via.preview.y = position(via.original.y, box.y, nextBox.y, sy);
       edge.via = via.preview;
+    }
+    if (waypoints) {
+      // Manual waypoints are offsets from the endpoint midpoint.
+      for (let i = 0; i < waypoints.length; i++) {
+        preview[i].x = waypoints[i].x * sx;
+        preview[i].y = waypoints[i].y * sy;
+      }
+      edge.waypoints = preview;
     }
     if (offset) {
       offset.preview.x = offset.original.x * sx;
       offset.preview.y = offset.original.y * sy;
       edge.labelOffset = offset.preview;
     }
-    if (span !== null) {
+    if (span !== undefined) {
       // Bend is signed distance normal to the chord. Its projected scale is
       // area scale divided by chord scale (sy for a horizontal arrow).
       const scale = sx === sy ? sx : span ? sx * sy * span / Math.hypot(dx * sx, dy * sy) : Math.sqrt(sx * sy);
@@ -132,7 +113,7 @@ export function resizeSource(source, plan) {
     }
   }
   if (updates.length) source = patchNodes(source, updates);
-  for (const { edge, sourcePoint, targetPoint, bend, via, offset } of plan.edges) {
+  for (const { edge, sourcePoint, targetPoint, bend, via, waypoints, offset } of plan.edges) {
     const changes = {};
     const start = sourcePoint && changedPoint(sourcePoint.node, sourcePoint);
     const end = targetPoint && changedPoint(targetPoint.node, targetPoint);
@@ -140,7 +121,10 @@ export function resizeSource(source, plan) {
     if (start) changes.sourcePoint = start;
     if (end) changes.targetPoint = end;
     if (waypoint) changes.via = waypoint;
-    if (edge.bend !== bend) changes.bend = edge.bend;
+    if (waypoints?.some((p, i) => p.x !== edge.waypoints[i].x || p.y !== edge.waypoints[i].y)) {
+      changes.waypoints = edge.waypoints;
+    }
+    if (bend !== undefined && edge.bend !== bend) changes.bend = edge.bend;
     if (offset && (edge.labelOffset.x !== offset.original.x || edge.labelOffset.y !== offset.original.y)) {
       changes.labelOffset = edge.labelOffset;
     }

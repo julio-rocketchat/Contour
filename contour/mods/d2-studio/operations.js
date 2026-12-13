@@ -6,6 +6,7 @@ import { SEP, leaf, parent, selectedTree } from "./hierarchy.js";
 import { createMove, previewMove, moveSource } from "./selection.js";
 import { captureStyle, rememberedStyle } from "./styles.js";
 import { equalSides } from "./shapes.js";
+import { fitNodeChanges } from "./text.js";
 import { edgeLabelBox, edgeRoute, invalidateRoutes } from "./geometry.js";
 
 // Keep the initial handles for the whole transaction. Deleting a parallel
@@ -147,16 +148,6 @@ function changes(fields, kind) {
   return result;
 }
 
-function nodeChanges(rest, node) {
-  const fields = changes(rest, "node"), shape = fields.shape ?? node?.shape;
-  if (equalSides(shape) && (fields.shape || fields.width !== undefined || fields.height !== undefined)) {
-    fields.width ??= fields.height ?? node?.width ?? 100;
-    fields.height ??= fields.width;
-    if (fields.width !== fields.height) throw new Error(`${shape} requires equal width and height.`);
-  }
-  return fields;
-}
-
 function findNode(graph, names, name) {
   const { kind, id } = names.resolve(name);
   const node = kind === "node" && graph.nodes.find(n => n.id === id);
@@ -260,9 +251,11 @@ function applyOne(source, operation, batch) {
   const { op, ...args } = operation;
   if (op === "add") {
     const { id, near, ...rest } = args;
-    const key = parseNodeKey(id), fields = nodeChanges(rest);
+    const key = parseNodeKey(id), patch = changes(rest, "node");
+    const defaults = equalSides(patch.shape) ? { width: 100, height: 100 } : { width: 160, height: 80 };
+    const fields = { ...defaults, ...fitNodeChanges(defaults, { label: patch.shape === "image" ? "" : leaf(key), ...patch }) };
     const position = place(graph, names, key, fields, near);
-    return addNode(source, { id: key, label: fields.shape === "image" ? "" : leaf(key), ...fields, ...position });
+    return addNode(source, { id: key, ...fields, ...position });
   }
   if (op === "connect") {
     const { from, to, ...rest } = args;
@@ -285,7 +278,7 @@ function applyOne(source, operation, batch) {
     throw new Error("move requires a node id, x and y only.");
   }
   if (node) {
-    const fields = nodeChanges(rest, node);
+    const fields = fitNodeChanges(node, changes(rest, "node"));
     if (!Object.keys(fields).length) throw new Error("Expected node changes.");
     return editNode(source, graph, node, fields);
   }

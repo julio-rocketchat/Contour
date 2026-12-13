@@ -1,3 +1,63 @@
+// Broad phase shared by routing, hit testing and visual validation. Keep the
+// original indices: both hit priority and diagnostic order depend on them.
+function refit(node) {
+  const { a, b } = node;
+  node.x = Math.min(a.x, b.x); node.y = Math.min(a.y, b.y);
+  node.right = Math.max(a.right, b.right); node.bottom = Math.max(a.bottom, b.bottom);
+}
+
+function setBounds(node, box) {
+  node.x = box.x; node.y = box.y;
+  node.right = box.x + box.width; node.bottom = box.y + box.height;
+}
+
+export class BoxIndex {
+  constructor(items, boxOf = item => item) {
+    const order = new Uint32Array(items.length);
+    const leaves = this.leaves = items.map((item, index) => {
+      order[index] = index;
+      const leaf = { index };
+      setBounds(leaf, boxOf(item));
+      return leaf;
+    });
+    const byX = (i, j) => leaves[i].x - leaves[j].x;
+    const byY = (i, j) => leaves[i].y - leaves[j].y;
+    function build(indices, compare) {
+      if (indices.length === 1) return leaves[indices[0]];
+      indices.sort(compare);
+      const mid = indices.length >> 1, next = compare === byX ? byY : byX;
+      const a = build(indices.subarray(0, mid), next), b = build(indices.subarray(mid), next);
+      const node = { a, b };
+      a.parent = b.parent = node;
+      refit(node);
+      return node;
+    }
+    this.root = items.length ? build(order, byX) : null;
+  }
+
+  update(index, box) {
+    const leaf = this.leaves[index];
+    setBounds(leaf, box);
+    for (let node = leaf.parent; node; node = node.parent) refit(node);
+  }
+
+  some(left, top, right, bottom, test) {
+    function visit(node) {
+      if (node.x > right || node.y > bottom || node.right < left || node.bottom < top) return false;
+      return node.a ? visit(node.a) || visit(node.b) : test(node.index);
+    }
+    return this.root !== null && visit(this.root);
+  }
+
+  ordered(left, top, right, bottom, after = -1) {
+    const hits = [];
+    this.some(left, top, right, bottom, i => {
+      if (i > after) hits.push(i);
+    });
+    return hits.sort((a, b) => a - b);
+  }
+}
+
 // Lanes are derived, never serialized. A manual bend always wins.
 export function distributeRoutes(edges) {
   const pairs=new Map(), outgoing=new Map(),incoming=new Map();
@@ -9,15 +69,18 @@ export function distributeRoutes(edges) {
       incoming.set(b,(incoming.get(b)||0)+1);
     }
     const key=a<b?a+"\0"+b:b+"\0"+a;
-    if (!pairs.has(key)) pairs.set(key,[]);
-    pairs.get(key).push(edge);
-  }
-  for (const group of pairs.values()) if (group.length>1) {
-    group.forEach((e,i)=>{e.lane=i-(group.length-1)/2;e.lanes=group.length;});
+    const group = pairs.get(key);
+    if (!group) pairs.set(key, edge);
+    else if (Array.isArray(group)) group.push(edge);
+    else pairs.set(key, [group, edge]);
   }
   for (const group of pairs.values()) {
-    const edge=group[0];
-    if (group.length!==1 || !edge.label) continue;
+    if (Array.isArray(group)) {
+      group.forEach((e,i)=>{e.lane=i-(group.length-1)/2;e.lanes=group.length;});
+      continue;
+    }
+    const edge = group;
+    if (!edge.label) continue;
     if (outgoing.get(edge.source)>1) edge.branch="out";
     else if (incoming.get(edge.target)>1) edge.branch="in";
   }

@@ -14,12 +14,13 @@ import { h_flex, v_flex, Editor, EditorState, Input, InputState, Textarea, Texta
 import { appHome, readTextFile, writeTextFile, pickFiles, pickFolder, props, settings, checking, closeOverlay, run, nextCommand, panes, spaces } from "herdr";
 import { helper, shortcut, canvasFont } from "./platform.js";
 import { normalizePath, dirname, joinPath } from "./paths.js";
-import { parseDocument, patchNode, patchNodes, patchEdge, addNode, addArrow, deleteItems, nextId, autoLayoutSource } from "./model.js";
+import { parseDocument, patchNode, patchNodes, patchEdge, addNode, deleteItems, nextId, autoLayoutSource } from "./model.js";
+import { connect, connectionEndpoint, connectionOptions, endpointChanges, endpointNode } from "./connections.js";
 import { regroup, expandContainers } from "./model.js";
 import { tidy } from "./layout.js";
 import { SceneIds, snapshot } from "./scene.js";
-import { screenPoint, worldPoint, fitCamera, zoomCamera, hitNode, edgeRoute, edgeHandles, edgeLabelBox, bendEdge } from "./geometry.js";
-import { renderShape, renderEdge, renderDraft } from "./painting.js";
+import { screenPoint, worldPoint, fitCamera, zoomCamera, hitNode, edgeRoute, edgeHandles, edgeLabelBox, bendEdge, ports } from "./geometry.js";
+import { renderShape, renderEdge } from "./painting.js";
 import { CaptureSurface } from "./capture.js";
 import { LiveSession } from "./live.js";
 import { Review } from "./review.js";
@@ -32,26 +33,25 @@ import { captureStyle, applyStyles, rememberedStyle } from "./styles.js";
 import { button, surface, scrollBoundary } from "./ui.js";
 import { theme } from "herdr";
 import { PALETTES, MONO, UI, systemPalette } from "./design.js";
-import { createMove, previewMove, moveSource } from "./selection.js";
+import { createMove, previewMove, moveSource, translatedNode } from "./selection.js";
 import { copySelection as serializeSelection, pasteSelection as pasteObjects, duplicateSelection as duplicateObjects } from "./clipboard.js";
 import { snapMove, snapPoint, snapResize } from "./snapping.js";
 import { arrangeSelection } from "./alignment.js";
-import { exportDiagram } from "./export.js";
+import { exportDiagram, exportSnapshot } from "./export.js";
 import { themeSource, THEMES } from "./themes.js";
-import { textStyle, nodeTextBox, fitTextNode, fitEditedLabel } from "./text.js";
+import { textStyle, nodeTextBox, fitTextNode, fitEditedLabel, fitNodeChanges, fitNewNode, fitResize } from "./text.js";
 import { textControls, labelInput, featureMenu } from "./controls.js";
 import { ColorPicker, colorHex } from "./color-picker.js";
 import { ImageStore, IMAGE_EXTENSIONS, imageSize } from "./images.js";
 import { DraftStore } from "./drafts.js";
 import { CanvasTitle, SaveDialog, draftDialog } from "./document-ui.js";
-import { relocateDocumentImages } from "./document-images.js";
+import { HistoryImageError, relocateDocumentImages } from "./document-images.js";
 import { IconPicker } from "./icon-picker.js";
 
 import { shapes as SHAPES, equalSides } from "./shapes.js";
 import { studioPanel, shapeStyle, connectorControls, choices } from "./studio-tools.js";
 const ROUTING = [["adaptive", "Adaptive"], ["straight", "Straight"], ["curved", "Curved"]];
 const EXAMPLE = "a: { label: Canvas; left: 80; top: 100; width: 180; height: 88 }\nb: { label: D2 source; left: 400; top: 100; width: 180; height: 88 }\na -> b\n";
-const clone = node => ({ ...node });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const bounds = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) });
 
@@ -213,12 +213,19 @@ export default class Contour extends View {
     // A read started during the swap can lose its completion with the old host.
     cx.timer.after(0, cx => cx.spawn(async cx => {
       try { await this.openInitial(cx); }
-      catch (error) { this.error = String(error); this.status = "Could not open diagram"; cx.notify(); }
+      catch (error) {
+        if (this.loaded) return;
+        if (!this.capture) this.activateDraft(this.drafts.create(), cx);
+        this.error = String(error);
+        this.status = this.loaded ? "Could not open diagram · new draft" : "Could not open diagram";
+        cx.notify();
+      }
     }));
     cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
         if (this.capture) { this.capture.command(command, cx); continue; }
+        if (!this.loaded) continue;
         if (this.review.pending) {
           if (command === "review-accept") this.review.accept(cx);
           if (command === "cancel" || command === "review-discard") this.review.close(cx);
@@ -358,7 +365,16 @@ export default class Contour extends View {
     this.cancelDrag(cx);
     this.keepDraft();
     this.saveTask?.cancel();
-    if (this.loaded && this.path && !this.conflict && this.source !== this.diskSource && !await this.save(cx)) return false;
+    if (this.loaded && this.path && !this.conflict && this.source !== this.diskSource) {
+      const source = this.source;
+      if (!await this.save(cx)) {
+        // An unfinished Source edit can stay in Drafts. Never switch away
+        // from newer edits or a recovery another tab replaced or removed.
+        if (this.mode !== "source" || this.source !== source || this.draft?.source !== source ||
+            this.drafts.token(this.draft.id) !== this.draft.token) return false;
+        this.flash("Unsaved source kept in Drafts", cx);
+      }
+    }
     this.saveTask?.cancel();
     this.saveDialog.close(cx);
     this.iconPicker.close(cx);
@@ -369,7 +385,7 @@ export default class Contour extends View {
     if (this.live.id || this.live.starting) this.live.disconnect(cx);
     this.review.pending = null;
     this.title.active=false;
-    this.flight?.cancel();this.toast=null;
+    this.flight?.cancel();
     this.split=false;
     this.presentation=null;
     this.mode="diagram";
@@ -546,8 +562,7 @@ export default class Contour extends View {
     this.editorUpdating = false;
   }
 
-  loadGraph(source, saved = null, sourceEdit = false) {
-    const graph = parseDocument(source);
+  loadGraph(source, saved = null, sourceEdit = false, graph = parseDocument(source)) {
     this.hover = null;
     this.paintFrame = null;
     this.paintedEdges.clear();
@@ -563,6 +578,7 @@ export default class Contour extends View {
     }
     this.edges = graph.edges;
     this.warnings = graph.warnings;
+    this.renderIssues = graph.renderIssues;
     this.graphSource = source;
     this.selection = new Set([...this.selection].filter(id => this.nodeById.has(id) && !this.nodeById.get(id).anchor));
     const edgeIds = new Set(this.edges.map(edge => edge.id));
@@ -648,7 +664,7 @@ export default class Contour extends View {
     try {
       const imported = await this.imageStore.importFile(asset.filePath, path);
       this.checkImageDocument(path, source);
-      this.commit(patchNode(source, id, { icon: imported.icon }), cx);
+      this.commit(patchNode(source, id, fitNodeChanges(this.nodeById.get(id), { icon: imported.icon })), cx);
       this.select(id, cx);
       this.status = `Added ${icon.name} icon`;
       return true;
@@ -808,7 +824,7 @@ export default class Contour extends View {
     return saved;
   }
 
-  async saveAs(path, cx) {
+  async saveAs(path, cx, currentOnly = false) {
     path = normalizePath(path);
     if (!this.loaded || this.saving) return false;
     if (path === this.path || this.drafts.has(path)) {
@@ -821,13 +837,14 @@ export default class Contour extends View {
     if (this.labelEdit) return false;
     const draft = this.draft, version = this.documentVersion, source = this.source, fromPath = this.documentPath;
     this.saveTask?.cancel();
-    const undo = this.undoStack.slice(), redo = this.redoStack.slice();
+    const undo = currentOnly ? [] : this.undoStack.slice(), redo = currentOnly ? [] : this.redoStack.slice();
     this.saving = true;
     this.status = "Saving…";
     cx.notify();
     try {
-      await this.validateSource(source);
+      await this.validateSource(source, dirname(path));
       const sources = await relocateDocumentImages([source, ...undo.map(entry => entry.source), ...redo.map(entry => entry.source)], fromPath, path, this.imageStore);
+      if (sources[0] !== source) await this.validateSource(sources[0], dirname(path));
       if (this.documentVersion !== version || this.source !== source) throw new Error("The document changed. Try Save again.");
       if (this.drafts.has(path)) throw new Error("The destination has unsaved changes. Choose a different name.");
       await writeTextFile(path, sources[0], null);
@@ -850,6 +867,7 @@ export default class Contour extends View {
       this.error = null;
       return true;
     } catch (error) {
+      this.saveDialog.historyError = error instanceof HistoryImageError;
       this.error = `Save failed. Your diagram is still open. ${String(error)}`;
       this.status = "Not saved";
       this.keepDraft();
@@ -865,7 +883,7 @@ export default class Contour extends View {
 
   commit(source, cx, previous = this.source) {
     if (source === previous) return;
-    const nodes = parseDocument(source).nodes;
+    const graph = parseDocument(source), { nodes } = graph;
     let shiftX = 0, shiftY = 0;
     for (const node of nodes) {
       shiftX = Math.max(shiftX, -node.x);
@@ -873,14 +891,14 @@ export default class Contour extends View {
     }
     // D2 positions are non-negative. Rebase the document and camera together
     // so crossing the origin never clamps a drag or visibly moves other nodes.
-    if (shiftX || shiftY) source = patchNodes(source, nodes.map(node => [node.id, { x: node.x + shiftX, y: node.y + shiftY }]));
-    if (shiftX || shiftY) for (const edge of parseDocument(source).edges) {
+    if (shiftX || shiftY) source = patchNodes(source, nodes.map(node => translatedNode(node, node, shiftX, shiftY)));
+    if (shiftX || shiftY) for (const edge of graph.edges) {
       if (edge.via) source = patchEdge(source, edge.id, { via: { x: edge.via.x + shiftX, y: edge.via.y + shiftY } });
     }
-    this.recordChange(source, cx, previous, shiftX, shiftY);
+    this.recordChange(source, cx, previous, shiftX, shiftY, shiftX || shiftY ? undefined : graph);
   }
 
-  recordChange(source, cx, previous, shiftX = 0, shiftY = 0) {
+  recordChange(source, cx, previous, shiftX = 0, shiftY = 0, graph) {
     if (source === previous) return;
     this.undoStack.push(snapshot(this, previous));
     if (this.undoStack.length > 100) this.undoStack.shift();
@@ -890,7 +908,7 @@ export default class Contour extends View {
     this.camera.x -= shiftX * this.camera.zoom;
     this.camera.y -= shiftY * this.camera.zoom;
     this.replaceSource(source);
-    this.loadGraph(source);
+    this.loadGraph(source, null, false, graph);
     this.keepDraft();
     this.status = this.path ? "Unsaved changes" : "Draft saved locally · not saved to a file";
     this.scheduleSave(cx);
@@ -1413,7 +1431,10 @@ export default class Contour extends View {
       ...this.snapOptions(modifiers), aspect, minWidth: drag.plan?.minWidth, minHeight: drag.plan?.minHeight,
     });
     if (drag.plan) scaleSelection(drag.plan, box);
-    else Object.assign(this.nodeById.get(drag.node.id), box);
+    else {
+      if (fitResize(drag.node, box, drag.corner, aspect)) guides.length = 0;
+      Object.assign(this.nodeById.get(drag.node.id), box);
+    }
     invalidateRoutes(this.allNodes);
     this.activeGuides = guides;
   }
@@ -1606,7 +1627,7 @@ export default class Contour extends View {
     const node = edge ? null : this.nodes.find(node => this.selectionSize === 1 && this.selection.has(node.id));
     if (!node && !edge) return;
     try {
-      if (node?.shape === "text") changes = { ...changes, ...fitTextNode({ ...node, ...changes }) };
+      if (node) changes = fitNodeChanges(node, changes);
       this.commit(edge ? patchEdge(this.source, edge.id, changes) : patchNode(this.source, node.id, changes), cx);
       this.remember([node || edge], changes);
       this.syncInspector();
@@ -1664,11 +1685,10 @@ export default class Contour extends View {
     try {
       if (this.graphSource !== this.source) this.loadGraph(this.source);
       this.exporting=true;
-      const source=this.sharingSource(this.exportSelection && !!this.selectionSize);
-      const documentPath=this.documentPath;
-      const selected=this.exportSelection && !!this.selectionSize;
-      const graph=selected && format!=="d2" ? parseDocument(source) : null;
-      if (graph) for (const n of graph.nodes) if (n.icon) n.imageState=this.imageStore.state(n.icon,documentPath);
+      const documentPath = this.documentPath, selected = this.exportSelection && !!this.selectionSize;
+      const source = format === "d2" ? this.sharingSource(selected) : this.source;
+      const graph = format === "d2" ? null : exportSnapshot(source,
+        selected ? { nodeIds: this.selection, edgeIds: this.edgeSelection } : undefined);
       const version=this.documentVersion;
       const folder = await pickFolder({ prompt: `Export ${format.toUpperCase()} here` });
       if (!folder) { cx.notify(); return; }
@@ -1682,10 +1702,8 @@ export default class Contour extends View {
         await this.validateSource(copy, folder);
         await writeTextFile(path, copy, null);
       } else {
-        const nodes=graph?.nodes ?? this.allNodes.map(clone), edges=graph?.edges ?? this.edges.map(edge=>({...edge}));
-        await this.imageStore.ready(nodes);
-        const colors=PALETTES[this.exportPalette] ?? this.colors;
-        await exportDiagram({nodes,edges,colors,format,path,background:this.exportBackground,scale:this.exportScale,
+        const colors = PALETTES[this.exportPalette] ?? this.palette;
+        await exportDiagram({...graph,imageStore:this.imageStore,documentPath,colors,format,path,background:this.exportBackground,scale:this.exportScale,
           paper:this.exportPaper && this.exportBackground ? this.background : "plain",strength:this.gridStrength});
       }
       this.status = `Exported ${path.split(/[\\/]/).pop()}`;
@@ -1825,7 +1843,7 @@ export default class Contour extends View {
   }
 
   hitCanvasNode(point) {
-    const hit = hitNode(this.nodes, point);
+    const hit = hitNode(this.allNodes, point);
     if (hit) return hit;
     for (let index = this.nodes.length - 1; index >= 0; index--) {
       const node = this.nodes[index];
@@ -1867,7 +1885,7 @@ export default class Contour extends View {
   prepareMove(drag) {
     drag.plan = createMove(this.allNodes, this.edges, this.selection, this.edgeSelection);
     drag.snapBox = this.graphBounds(true);
-    drag.targets = this.nodes.filter(node => !this.selection.has(node.id));
+    drag.targets = this.nodes.filter(node => !drag.plan.nodeIds.has(node.id));
   }
 
   restoreSelection(previous) {
@@ -1877,23 +1895,7 @@ export default class Contour extends View {
   }
 
   endpointAt(point, modifiers = {}) {
-    const node = hitNode(this.nodes, point);
-    return node ? { node: node.id } : { point: snapPoint(point, this.snapOptions(modifiers)) };
-  }
-
-  endpointNode(endpoint) {
-    return endpoint.node ? this.nodeById.get(endpoint.node) : {
-      id: "draft-source", anchor: true, shape: "text", label: "",
-      x: endpoint.point.x, y: endpoint.point.y, width: 1, height: 1,
-    };
-  }
-
-  endpointChanges(end, point, modifiers = {}) {
-    const endpoint = this.endpointAt(point, modifiers);
-    return {
-      ...(endpoint.node ? { [end]: endpoint.node } : { [`${end}Point`]: { x: Math.round(endpoint.point.x), y: Math.round(endpoint.point.y) } }),
-      [`${end}Port`]: null,
-    };
+    return connectionEndpoint(this.allNodes, point, this.camera.zoom, this.snapOptions(modifiers));
   }
 
   applyField(key, cx) {
@@ -1911,11 +1913,7 @@ export default class Contour extends View {
   changeNode(id, changes, cx) {
     try {
       const current = this.nodeById.get(id);
-      if (equalSides(changes.shape ?? current.shape) && (changes.shape || changes.width || changes.height)) {
-        const side = changes.width ?? changes.height ?? Math.min(current.width, current.height);
-        changes = { ...changes, width: side, height: side };
-      }
-      this.commit(patchNode(this.source, id, changes), cx);
+      this.commit(patchNode(this.source, id, fitNodeChanges(current, changes)), cx);
       this.syncInspector();
     } catch (error) { this.error = String(error); cx.notify(); }
   }
@@ -1932,7 +1930,7 @@ export default class Contour extends View {
   }
 
   keyDown(event, cx) {
-    if (this.capture) return;
+    if (this.capture || !this.loaded) return;
     if (this.review.pending) {
       cx.stop_propagation();
       if (event.key === "escape") this.review.close(cx);
@@ -2098,6 +2096,7 @@ export default class Contour extends View {
     const origin = { ...event.position };
     const base = { screen, point, origin, source: this.source, camera: { ...this.camera }, moved: false };
     this.pointer = point;
+    this.pointerModifiers = event.modifiers;
     if (event.button === "middle" || this.tool === "hand" || this.spaceHeld) {
       this.drag = { ...base, kind: "pan", button: event.button };
       return;
@@ -2113,7 +2112,7 @@ export default class Contour extends View {
       return;
     }
     if (this.reconnect) {
-      this.changeEdge(this.reconnect.id, this.endpointChanges(this.reconnect.end, point, event.modifiers), cx);
+      this.changeEdge(this.reconnect.id, endpointChanges(this.reconnect.end, this.endpointAt(point, event.modifiers)), cx);
       this.reconnect = null;
       return;
     }
@@ -2155,8 +2154,9 @@ export default class Contour extends View {
       if (reveal!==this.revealTools) {this.revealTools=reveal;cx.notify();}
     }
     const point = worldPoint(screen, this.camera);
+    this.pointerModifiers = event.modifiers;
     if (!this.drag) {
-      if (this.connectFrom) { this.pointer = point; cx.notify(); }
+      if (this.connectFrom || (this.reconnect && this.reconnect.end !== "waypoint")) { this.pointer = point; cx.notify(); }
       else {
         const inside = screen.x >= 0 && screen.y >= 0 && screen.x < this.size.width && screen.y < this.size.height;
         const target = inside && !this.activeMenu && !this.spaceHeld && this.tool === "select" && !this.reconnect &&
@@ -2187,11 +2187,11 @@ export default class Contour extends View {
       this.selectBox(drag, point);
     } else if (drag.kind === "label") {
       if (drag.moved) drag.edge.labelOffset = { x: (drag.offset?.x ?? 0) + dx, y: (drag.offset?.y ?? 0) + dy };
-    } else if (drag.kind === "bend") {
+    } else if (drag.kind === "bend" && drag.moved) {
       const edge = this.edges.find(edge => edge.id === drag.edgeId);
       const geometry = this.edgeGeometry(edge);
       Object.assign(edge, bendEdge(edge, geometry.source, geometry.target, { x: drag.control.x + dx, y: drag.control.y + dy }, this.allNodes));
-    } else if (drag.kind === "waypoint") {
+    } else if (drag.kind === "waypoint" && drag.moved) {
       drag.edge.waypoints = drag.points.map((p,i)=>i === drag.grip ? {x:p.x+dx,y:p.y+dy} : p);
     } else if (drag.kind === "resize") {
       if (drag.moved) this.previewResize(drag, dx, dy, event.modifiers);
@@ -2227,22 +2227,23 @@ export default class Contour extends View {
           return;
         }
         this.previewSnappedMove(drag, dx, dy, event.modifiers);
-        if (drag.duplicate && !drag.plan.dx && !drag.plan.dy) {
+        if (!Math.round(drag.plan.dx) && !Math.round(drag.plan.dy)) {
           this.loadGraph(drag.source);
-          this.restoreSelection(drag.previous);
+          if (drag.duplicate) this.restoreSelection(drag.previous);
           return;
         }
         this.commit(moveSource(drag.copySource ?? drag.source, drag.plan), cx, drag.source);
         this.syncInspector();
       } else if (drag.kind === "waypoint") {
-        this.changeEdge(drag.edge.id,{waypoints:drag.edge.waypoints},cx);
+        if (drag.moved) this.changeEdge(drag.edge.id,{waypoints:drag.edge.waypoints},cx);
       } else if (drag.kind === "bend") {
         if (!drag.moved) return;
         const edge = this.edges.find(edge => edge.id === drag.edgeId);
         this.commit(patchEdge(drag.source, edge.id, { bend: edge.bend, via: edge.via }), cx, drag.source);
         this.syncInspector();
       } else if (drag.kind === "reconnect") {
-        this.changeEdge(drag.edgeId, this.endpointChanges(drag.end, this.pointer, event.modifiers), cx);
+        if (!drag.moved && distance(drag.point, this.pointer) * this.camera.zoom <= 3) return;
+        this.changeEdge(drag.edgeId, endpointChanges(drag.end, this.endpointAt(this.pointer, event.modifiers)), cx);
       } else if (drag.kind === "resize") {
         const zoom = (settings().zoom || 1) * drag.camera.zoom;
         const dx = (event.position.x - drag.origin.x) / zoom, dy = (event.position.y - drag.origin.y) / zoom;
@@ -2261,7 +2262,7 @@ export default class Contour extends View {
         const label = SHAPES.find(shape => shape[0] === drag.shape)?.[1] || "Shape";
         const node = { id, label, shape: drag.shape, x: Math.round(box.x), y: Math.round(box.y), width: Math.max(40, Math.round(box.width)), height: Math.max(32, Math.round(box.height)) };
         if (equalSides(node.shape)) node.width = node.height = Math.max(40, Math.min(node.width, node.height));
-        this.commit(addNode(this.source, { ...this.styles[node.shape], ...node }), cx);
+        this.commit(addNode(this.source, fitNewNode({ ...this.styles[node.shape], ...node })), cx);
         this.tool = "select";
         this.select(id, cx);
         if (drag.shape === "text") this.startLabelEdit(cx);
@@ -2283,8 +2284,7 @@ export default class Contour extends View {
     const from = this.connectFrom;
     if (!from) return;
     if (from.point && target.point && distance(from.point, target.point) * this.camera.zoom <= 3) return;
-    const persisted = endpoint => endpoint.node ? endpoint : { point: { x: Math.round(endpoint.point.x), y: Math.round(endpoint.point.y) } };
-    this.commit(addArrow(this.source, persisted(from), persisted(target), this.arrowOptions()), cx);
+    this.commit(connect(this.source, from, target, this.arrowOptions()), cx);
     this.connectFrom = null;
     this.drag = null;
     this.tool = "select";
@@ -2344,14 +2344,17 @@ export default class Contour extends View {
     const min=worldPoint({x:-24,y:-24},this.camera), max=worldPoint({x:this.size.width+24,y:this.size.height+24},this.camera);
     const visible=n=>n.x<=max.x && n.y<=max.y && n.x+n.width>=min.x && (n.y+n.height>=min.y || n.shape==="image" && n.label);
     for (const node of this.nodes) if (node.container && visible(node)) elements.push(...renderShape(node,this.camera,colors,window));
+    const reconnect = this.drag?.kind === "reconnect" ? (this.drag.moved ? this.drag : null) :
+      this.reconnect?.end !== "waypoint" ? this.reconnect : null;
+    const pending = this.connectFrom || reconnect ? this.endpointAt(this.pointer, this.pointerModifiers) : null;
     for (const edge of this.edges) {
       let { source, target } = this.edgeNodes(edge);
       let preview = edge;
-      if (this.drag?.kind === "reconnect" && this.drag.edgeId === edge.id) {
-        const node = hitNode(this.nodes, this.pointer) || { id: "pointer", anchor: true, shape: "text", ...this.pointer, width: 1, height: 1 };
-        if (this.drag.end === "source") source = node;
+      if (reconnect && (reconnect.edgeId ?? reconnect.id) === edge.id) {
+        const node = endpointNode(pending, this.nodeById, reconnect.end);
+        if (reconnect.end === "source") source = node;
         else target = node;
-        preview = { ...edge, [`${this.drag.end}Port`]: null };
+        preview = { ...edge, [`${reconnect.end}Port`]: pending.port ?? null, lane: 0 };
       }
       preview.selected = (this.edgeSelection.has(edge.id) || this.hover?.edge === edge) && this.colorPicker.active?.field !== "stroke";
       if (source && target) elements.push(...renderEdge(preview, source, target, this.camera, colors, window, this.allNodes, this.paintedEdges, this.size));
@@ -2359,13 +2362,23 @@ export default class Contour extends View {
     for (const node of this.nodes) if (!node.container && visible(node)) elements.push(...renderShape(node, this.camera, colors, window));
     if (this.presentation) return canvas.children(elements).child(presentationBar(this,colors));
     if (this.connectFrom) {
-      const source = this.endpointNode(this.connectFrom);
-      const target = hitNode(this.nodes, this.pointer);
-      if (target && target.id !== source.id) {
-        elements.push(...renderEdge({ id: "draft", source: source.id, target: target.id, routing: this.arrowRouting }, source, target, this.camera, { ...colors, stroke: colors.accent }, window, this.allNodes));
-        const p = screenPoint(target, this.camera);
-        elements.push(div().absolute().left(p.x - 4).top(p.y - 4).w(target.width * this.camera.zoom + 8).h(target.height * this.camera.zoom + 8).border(2).border_color(colors.accent).rounded(4));
-      } else elements.push(...renderDraft(source, this.pointer, this.camera, colors, window, this.arrowRouting));
+      const source = endpointNode(this.connectFrom, this.nodeById, "source");
+      const target = endpointNode(pending, this.nodeById, "target");
+      if (target.id !== source.id || pending.port && pending.port !== this.connectFrom.port) {
+        const edge = connectionOptions(this.connectFrom, pending, this.arrowOptions());
+        edge.selected = true;
+        elements.push(...renderEdge(edge, source, target, this.camera, colors, window, this.allNodes));
+      }
+    }
+    if (pending?.node) {
+      const target = this.nodeById.get(pending.node), p = screenPoint(target, this.camera);
+      elements.push(div().absolute().left(p.x - 4).top(p.y - 4).w(target.width * this.camera.zoom + 8).h(target.height * this.camera.zoom + 8).border(2).border_color(colors.accent).rounded(4));
+      for (const port of ports(target)) {
+        const hot = port.side === pending.port, r = hot ? 6 : 4;
+        const pt = screenPoint(port, this.camera);
+        elements.push(div().absolute().left(pt.x-r).top(pt.y-r).size(r*2).rounded(r)
+          .bg(hot ? colors.accent : colors.panel).border(2).border_color(colors.accent));
+      }
     }
     if (this.drag?.kind === "create") {
       const box = this.drag.moved ? bounds(this.drag.point, this.pointer) : { ...this.drag.point, width: 180, height: 88 };
@@ -2412,7 +2425,7 @@ export default class Contour extends View {
         elements.push(div().absolute().left(p.x).top(p.y).w(box.width * this.camera.zoom).h(box.height * this.camera.zoom).border(1).border_color(colors.accent).rounded(4));
       }
     }
-    const selected = this.edges.find(edge => edge.id === this.selectedEdge);
+    const selected = !reconnect && this.selectedEdge && this.edges.find(edge => edge.id === this.selectedEdge);
     const geometry = selected && this.edgeGeometry(selected);
     if (geometry && selected.label && !selected.editing && this.tool === "select" && !this.connectFrom) {
       const box = edgeLabelBox(selected, geometry.source, geometry.target, this.allNodes);
@@ -2488,7 +2501,7 @@ export default class Contour extends View {
         this.reconnect = { id: edge.id, end };
         this.focus.focus();
         cx.notify();
-      }, colors, { tooltip: "Click anywhere to place this endpoint; shapes snap automatically" }).w_full().overflow_hidden());
+      }, colors, { tooltip: "Drop on a dot to fix the side, inside for automatic routing, or hold Ctrl/Cmd for a free point" }).w_full().overflow_hidden());
     }
     const stroke = h_flex().gap(4);
     for (const width of [1, 2, 3]) stroke.child(button(`arrow-width-${width}`, `${width} px`, cx => this.changeEdge(edge.id, { width }, cx), colors, { selected: (edge.width || 1.5) === width }));
@@ -2556,6 +2569,7 @@ export default class Contour extends View {
       .track_focus(this.focus)
       .on_key_down((event, cx) => this.keyDown(event, cx))
       .on_key_up((event, cx) => { if (event.key === "space") { this.spaceHeld = false; cx.notify(); } });
+    if (!this.loaded && !this.capture) return root.child(div().p(16).child(this.status));
     if (this.review.pending) return root.child(this.review.render(colors));
     if (this.live.id) root.child(h_flex().flex_none().items_center().px(10).gap(6).bg(colors.selection)
       .child(div().flex_1().min_w(0).truncate().text_size(12).child("Live · " + this.live.id))

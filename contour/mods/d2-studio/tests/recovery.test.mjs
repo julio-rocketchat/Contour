@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { DraftStore, diagramName } from '../drafts.js';
 import { resolveImagePath } from '../image-paths.js';
+import { HistoryImageError, relocateDocumentImages } from '../document-images.js';
 
 // Node's per-process Web Storage keeps tests out of real Herdr workspaces.
 const tabs = [new DraftStore(sessionStorage), new DraftStore(sessionStorage)];
@@ -111,4 +112,13 @@ test('legacy records survive a broken index, unrelated corrupt records and empty
   const fork = a.sync(null, '/corrupt.d2', 'new edit', 'disk', '/corrupt.d2');
   assert.equal(a.get(fork.id).source, 'new edit');
   assert.equal(sessionStorage.getItem('draft:/corrupt.d2'), '{');
+});
+
+test('Save a Copy distinguishes a missing history asset from a missing current asset', async () => {
+  const current = 'a: Current\n', previous = 'a: {icon: "./removed.svg"}\n';
+  const store = { async importFile() { throw new Error('File not found'); } };
+  const copy = sources => relocateDocumentImages(sources, path, '/new/board.d2', store);
+  await assert.rejects(copy([current, previous]), error => error instanceof HistoryImageError && /removed.svg/.test(error.message));
+  assert.deepEqual(await copy([current]), [current]);
+  await assert.rejects(copy([previous, current]), error => !(error instanceof HistoryImageError) && /File not found/.test(error.message));
 });

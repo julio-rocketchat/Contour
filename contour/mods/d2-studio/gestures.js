@@ -1,4 +1,3 @@
-import { selectedTree } from "./hierarchy.js";
 import { hitEdge } from "./geometry.js";
 import { createResize } from "./resize.js";
 import { resizeHandles, connectionHandles } from "./manipulation.js";
@@ -20,7 +19,8 @@ export function targetAt(view, point, modifiers, hover = false) {
   if (frame && !modifiers.alt) {
     const handle = frame.handles.find(near);
     if (handle) return { kind: "resize", frame, handle, cursor: `${handle.cursor}_resize` };
-    if (frame.ports.some(near)) return { kind: "connect", node: frame.node, cursor: "crosshair" };
+    const port = frame.ports.find(near);
+    if (port) return { kind: "connect", node: frame.node, port: port.side, cursor: "crosshair" };
   }
   const node = view.hitCanvasNode(point);
   const label = !node && view.hitArrowLabel(point, hover);
@@ -55,11 +55,11 @@ export function beginSelection(view, base, event, cx) {
   const { kind, node, edge, frame } = target;
   if (kind === "resize") {
     const box = { ...frame.box, width: Math.max(1, frame.box.width), height: Math.max(1, frame.box.height) };
-    const plan = frame.node && !frame.node.container ? null : createResize(view.allNodes, view.edges, selectedTree(view.nodes,view.selection), view.edgeSelection, box);
+    const plan = frame.node && !frame.node.container ? null : createResize(view.allNodes, view.edges, view.selection, view.edgeSelection, box);
     view.drag = { ...base, kind, node: box, plan, corner: target.handle.corner, cursor: target.cursor,
-      targets: view.nodes.filter(n => !view.selection.has(n.id)) };
+      targets: view.nodes.filter(n => !(plan?.nodeIds ?? view.selection).has(n.id)) };
   } else if (kind === "connect") {
-    view.connectFrom = { node: node.id };
+    view.connectFrom = { node: node.id, port: target.port };
     view.drag = { ...base, kind };
   } else if (kind === "waypoint") {
     view.drag = { ...base, kind, edge, grip:target.grip, points:edge.waypoints };

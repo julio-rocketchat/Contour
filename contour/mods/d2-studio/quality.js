@@ -1,8 +1,9 @@
 import { parseDocument, patchEdge } from "./model.js";
-import { edgeRoute, edgeLabelBox, invalidateRoutes } from "./geometry.js";
-import { distributeRoutes } from "./connectors.js";
+import { edgeGeometry, edgeLabelBox, invalidateRoutes } from "./geometry.js";
+import { BoxIndex, distributeRoutes } from "./connectors.js";
 import { SEP, selectedTree } from "./hierarchy.js";
 import { diagramIds } from "./operations.js";
+import { textOverflows } from "./text.js";
 
 const EPS = 1e-6;
 const right = b => b.x + b.width;
@@ -55,24 +56,55 @@ function intersectionCenter(a, b) {
     y: (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2 };
 }
 
-function measure(edge, scene) {
+function measure(edge, scene, withLabel = true) {
   const { nodes, byId } = scene, from = byId.get(edge.source), to = byId.get(edge.target);
-  const route = edgeRoute(edge, from, to, nodes);
+  const geometry = edgeGeometry(edge, from, to, nodes), { route } = geometry;
   let x = Infinity, y = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const point of route) {
     x = Math.min(x, point.x); y = Math.min(y, point.y);
     maxX = Math.max(maxX, point.x); maxY = Math.max(maxY, point.y);
   }
-  const label = edge.label ? edgeLabelBox(edge, from, to, nodes) : null;
-  return { edge, route, label, box: { x, y, width: maxX - x, height: maxY - y } };
+  const line = { edge, geometry, route, label: null, box: { x, y, width: maxX - x, height: maxY - y } };
+  if (withLabel) measureLabel(line, scene);
+  return line;
+}
+
+function measureLabel(line, { nodes, byId }) {
+  const { edge } = line;
+  if (edge.label) line.label = edgeLabelBox(edge, byId.get(edge.source), byId.get(edge.target), nodes, line.geometry);
+}
+
+function extent({ box, label }) {
+  if (!label) return box;
+  const x = Math.min(box.x, label.x), y = Math.min(box.y, label.y);
+  return { x, y, width: Math.max(right(box), right(label)) - x, height: Math.max(bottom(box), bottom(label)) - y };
+}
+
+function someObstacle(scene, box, test) {
+  return scene.shapeIndex.some(box.x, box.y, right(box), bottom(box), i => {
+    const node = scene.shapes[i];
+    return !node.container && test(node);
+  });
+}
+
+function someLine(scene, box, test) {
+  return scene.lineIndex.some(box.x, box.y, right(box), bottom(box), i => test(scene.lines[i]));
+}
+
+function nearby(index, box, after) {
+  return index.ordered(box.x, box.y, right(box), bottom(box), after);
 }
 
 function prepare(graph) {
-  const { nodes, edges } = graph;
+  // Keep the shared routing revision local. analyze() callers may mutate
+  // graph.nodes later without opting into explicit cache invalidation.
+  const nodes = graph.nodes.slice();
+  invalidateRoutes(nodes);
   const shapes = nodes.filter(n => !n.anchor).map(nodeBox);
-  const scene = { nodes, shapes, obstacles: shapes.filter(n => !n.container),
-    byId: new Map(nodes.map(n => [n.id, n])) };
-  scene.lines = edges.map(edge => measure(edge, scene));
+  const scene = { nodes, shapes, shapeIndex: new BoxIndex(shapes), byId: new Map() };
+  for (const node of nodes) scene.byId.set(node.id, node);
+  scene.lines = graph.edges.map(edge => measure(edge, scene));
+  scene.lineIndex = new BoxIndex(scene.lines, extent);
   return scene;
 }
 
@@ -136,13 +168,18 @@ function blocked(line, node) {
 
 /** Locations are in canvas world coordinates, independent of export scale. */
 export function analyze(graph) {
-  const { shapes, obstacles, lines } = prepare(graph), ids = diagramIds(graph), issues = [];
+  const { shapes, shapeIndex, lines, lineIndex } = prepare(graph), ids = diagramIds(graph), issues = [];
   function report(kind, a, b, at, message) {
     issues.push({ kind, severity: kind === "edge-crossing" ? "warning" : "error", ids: [a, b], at, message });
   }
+  for (const node of graph.nodes) if (textOverflows(node)) {
+    const id = ids.node(node.id);
+    issues.push({ kind:"text-overflow", severity:"error", ids:[id], at:{x:cx(node),y:cy(node)},
+      message:`The label on ${id} is clipped. Enlarge the shape or fit its label.` });
+  }
   for (let i = 0; i < shapes.length; i++) {
     const a = shapes[i];
-    for (let j = i + 1; j < shapes.length; j++) {
+    for (const j of nearby(shapeIndex, a, i)) {
       const b = shapes[j];
       if (!shapeOverlap(a, b) || b.id.startsWith(a.id + SEP) || a.id.startsWith(b.id + SEP)) continue;
       const left = ids.node(a.id), right = ids.node(b.id);
@@ -151,13 +188,16 @@ export function analyze(graph) {
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i], id = ids.edge(line.edge.id);
-    for (const node of obstacles) {
+    const region = extent(line);
+    for (const j of nearby(shapeIndex, region)) {
+      const node = shapes[j];
+      if (node.container) continue;
       const at = blocked(line, node);
       if (at) report("edge-node", id, ids.node(node.id), at, `${id} passes through ${ids.node(node.id)}.`);
       if (line.label && shapeOverlap(line.label, node)) report("label-node", id, ids.node(node.id),
         intersectionCenter(line.label, node), `The label on ${id} overlaps ${ids.node(node.id)}.`);
     }
-    for (let j = i + 1; j < lines.length; j++) {
+    for (const j of nearby(lineIndex, region, i)) {
       const other = lines[j], at = crossing(line, other);
       if (at) report("edge-crossing", id, ids.edge(other.edge.id), at, `${id} crosses ${ids.edge(other.edge.id)}.`);
       if (line.label && other.label && overlap(line.label, other.label)) report("label-overlap", id,
@@ -168,8 +208,8 @@ export function analyze(graph) {
 }
 
 function labelBlocked(box, id, scene) {
-  return scene.obstacles.some(node => shapeOverlap(box, node)) ||
-    scene.lines.some(other => other.edge.id !== id && other.label && overlap(box, other.label));
+  return someObstacle(scene, box, node => shapeOverlap(box, node)) ||
+    someLine(scene, box, other => other.edge.id !== id && other.label && overlap(box, other.label));
 }
 
 // Keep the label attached to a real leg, preferring the smallest displacement.
@@ -185,7 +225,7 @@ function placeLabel(line, scene) {
     if (d >= distance) return;
     const box = { x: label.x + dx, y: label.y + dy, width, height };
     if (labelBlocked(box, edge.id, scene) || obstruction(line, box) ||
-        scene.lines.some(other => other.edge.id !== edge.id && obstruction(other, box))) return;
+        someLine(scene, box, other => other.edge.id !== edge.id && obstruction(other, box))) return;
     distance = d;
     best = { x: dx, y: dy };
   }
@@ -239,12 +279,14 @@ function reroute(line, scene) {
     left = Math.min(left, box.x); top = Math.min(top, box.y);
     farX = Math.max(farX, right(box)); farY = Math.max(farY, bottom(box));
   }
-  for (const node of scene.obstacles) if (blocked(line, node)) include(node);
-  for (const other of scene.lines) {
-    if (other === line || !crossing(line, other)) continue;
+  someObstacle(scene, line.box, node => {
+    if (blocked(line, node)) include(node);
+  });
+  someLine(scene, line.box, other => {
+    if (other === line || !crossing(line, other)) return;
     include(other.box);
     include(scene.byId.get(other.edge.source)); include(scene.byId.get(other.edge.target));
-  }
+  });
   if (left === Infinity) return null;
   const start = scene.byId.get(edge.source), end = scene.byId.get(edge.target);
   const x1 = start.anchor ? start.x : cx(start), y1 = start.anchor ? start.y : cy(start);
@@ -252,10 +294,12 @@ function reroute(line, scene) {
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
   let best = null, limit = 2.5 * cost(line.route) + 120;
   function consider(candidate) {
-    const trial = measure(candidate, scene), score = cost(trial.route);
-    if (score >= limit || scene.obstacles.some(node => blocked(trial, node)) ||
-        scene.lines.some(other => other !== line && (crossing(trial, other) || other.label && obstruction(trial, other.label))) ||
-        !placeLabel(trial, scene)) return;
+    const trial = measure(candidate, scene, false), score = cost(trial.route);
+    if (score >= limit || someObstacle(scene, trial.box, node => blocked(trial, node)) ||
+        someLine(scene, trial.box, other => other !== line &&
+          (crossing(trial, other) || other.label && obstruction(trial, other.label)))) return;
+    measureLabel(trial, scene);
+    if (!placeLabel(trial, scene)) return;
     best = trial;
     limit = score;
   }
@@ -287,7 +331,6 @@ export function improve(source, ids = []) {
   const graph = parseDocument(source);
   const selection = Array.isArray(ids) && !ids.length ? null : diagramIds(graph).selection(ids);
   const nodes = selection && selectedTree(graph.nodes, selection.nodeIds);
-  invalidateRoutes(graph.nodes);
   const scene = prepare(graph);
   const targets = [];
   for (let i = 0; i < graph.edges.length; i++) {
@@ -301,12 +344,19 @@ export function improve(source, ids = []) {
     changed = false;
     for (const i of targets) {
       const replacement = reroute(scene.lines[i], scene);
-      if (replacement) { scene.lines[i] = replacement; changed = true; }
+      if (replacement) {
+        scene.lines[i] = replacement;
+        scene.lineIndex.update(i, extent(replacement));
+        changed = true;
+      }
     }
     for (const i of targets) {
       const line = scene.lines[i], before = line.edge;
       placeLabel(line, scene);
-      if (line.edge !== before) changed = true;
+      if (line.edge !== before) {
+        scene.lineIndex.update(i, extent(line));
+        changed = true;
+      }
     }
   } while (changed);
   for (const i of targets) {

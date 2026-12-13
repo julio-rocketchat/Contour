@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PALETTES } from '../design.js';
-import { prepareExport } from '../export-scene.js';
-import { draftPrimitives } from '../geometry.js';
+import { prepareExport, selectForExport } from '../export-scene.js';
 import { parseDocument } from '../model.js';
 import { backgrounds } from '../paper.js';
 
@@ -39,10 +38,11 @@ b: End { left: 500; top: 0; width: 100; height: 80 }
 c: Obstacle { left: 200; top: -10; width: 200; height: 100 }
 a -> b: request`);
   const full = prepareExport({ ...options, ...graph });
-  const arrow = prepareExport({ ...options, nodes: [], edges: graph.edges, routingNodes: graph.nodes });
+  const selected = selectForExport(graph, { nodeIds: new Set(), edgeIds: new Set([graph.edges[0].id]) });
+  const arrow = prepareExport({ ...options, ...selected });
   assert.match(arrow.svg, />request<\/text>/);
   assert.doesNotMatch(arrow.svg, /Start|End|Obstacle/);
-  assert.deepEqual(arrow.scene.primitives[0], full.scene.primitives[0]);
+  assert.deepEqual(arrow.scene.primitives, full.scene.primitives.slice(0, arrow.scene.primitives.length));
   assert.ok(arrow.viewport.height > 100, 'the route detours around the obstructing node');
 });
 
@@ -57,14 +57,41 @@ test('image exports preserve intrinsic aspect, opacity and frame even on transpa
   assert.doesNotMatch(svg, /private|mark\.svg/);
 });
 
-test('draft arrows disappear inside their source and end at the cursor outside it', () => {
-  const [node] = options.nodes;
-  for (const mode of ['straight', 'curved', 'adaptive']) {
-    assert.deepEqual(draftPrimitives(node, { x: 0, y: 50 }, options.colors, mode), []);
-    const [line] = draftPrimitives(node, { x: 180, y: 140 }, options.colors, mode);
-    assert.deepEqual(line.commands.at(-1).slice(-2), [180, 140]);
-    assert.equal(line.stroke, options.colors.accent);
-  }
+test('container selection preserves nested icons, explicit crossing arrows and their real endpoints', () => {
+  const graph = parseDocument(`group: Cluster
+group.inner.a: App { icon: "./app.svg"; left: 0; top: 0 }
+group.inner.b: DB { left: 300; top: 0 }
+external: Outside { icon: "./other.svg"; left: 700; top: 0 }
+group.inner.a -> group.inner.b: internal
+group.inner.b -> external: selected
+group.inner.b -> external: omitted`);
+  const selected = selectForExport(graph, { nodeIds: new Set(['group']), edgeIds: new Set([graph.edges[1].id]) });
+  const app = selected.nodes.find(n => n.label === 'App');
+  app.imageState = { asset: { width: 48, height: 24, mime: 'image/svg+xml', filePath: '/private/app.svg' } };
+  const { svg, scene } = prepareExport({ ...options, ...selected });
+  for (const label of ['Cluster', 'inner', 'App', 'DB', 'internal', 'selected']) assert.ok(svg.includes(`>${label}</text>`));
+  assert.doesNotMatch(svg, /Outside|omitted|private/);
+  assert.deepEqual(scene.primitives.filter(p => p.type === 'image').map(p => p.filePath), ['/private/app.svg']);
+  assert.throws(() => prepareExport({ ...options, ...selected, routingNodes: selected.nodes }), /endpoint/i);
+});
+
+test('refuse incomplete selections and diagrams instead of dropping objects', () => {
+  const graph = parseDocument('ok: Visible\ncluster: { hidden: Secret }');
+  assert.throws(() => prepareExport({ ...options, ...graph }), /incomplete.*nested.*D2 source/i);
+  assert.throws(() => selectForExport(graph, { nodeIds: new Set(['ok']), edgeIds: new Set() }), /incomplete/i);
+  assert.throws(() => selectForExport(options, { nodeIds: new Set(['client', 'unknown']), edgeIds: new Set() }), /selection/i);
+  assert.throws(() => selectForExport(options, { nodeIds: new Set(['client']), edgeIds: new Set(['unknown']) }), /selection/i);
+});
+
+test('export opacity, dashed paths, label plates and tabs survive SVG serialization', () => {
+  const graph = parseDocument(`a: "X\\tY" { left: 0; top: 0; style.opacity: 0.4; style.stroke-dash: 3 }
+b: Done { left: 400; top: 0 }
+a -> b: test { style.stroke-dash: 3 } # @d2-studio {"labelPlate":true}`);
+  const { scene, svg } = prepareExport({ ...options, ...graph });
+  assert.match(svg, /<path [^>]*stroke-dasharray="[^"]+"[^>]*opacity="0.4"/);
+  assert.match(svg, /<g [^>]*opacity="0.4"[^>]*>\s*<text [^>]*>X    Y<\/text>/);
+  assert.ok(scene.primitives.some(p => p.type === 'path' && p.fill === options.colors.panel && p.stroke === options.colors.border));
+  assert.ok(scene.primitives.filter(p => p.dash).length >= 2);
 });
 
 test('invalid export settings do not silently alter requested output', () => {

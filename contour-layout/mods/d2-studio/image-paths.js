@@ -1,13 +1,13 @@
-import { dirname, isAbsolutePath, joinPath, normalizePath } from "./paths.js";
+import { dirname, isAbsolutePath, isValidName, joinPath, normalizePath, volumeRoot } from "./paths.js";
 
 const LOCAL_ONLY = "Import a local image file. Remote URLs and embedded image URIs are not supported by this canvas.";
 
 function localReference(reference) {
   if (typeof reference !== "string" || !reference.trim() || /[\x00-\x1f\x7f]/.test(reference)) throw new Error("An image file path without control characters is required.");
   if (!/^file:\/\//i.test(reference)) {
-    if (reference.startsWith("/\\")) throw new Error(LOCAL_ONLY);
+    if (/^(?:\/\\|\\\/)/.test(reference)) throw new Error(LOCAL_ONLY);
     if (isAbsolutePath(reference)) return normalizePath(reference);
-    if (/^[A-Za-z][A-Za-z0-9+.-]*:|^\\/.test(reference)) throw new Error(LOCAL_ONLY);
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:|^\\\\/.test(reference)) throw new Error(LOCAL_ONLY);
     return reference;
   }
   const match = /^file:\/\/([^/]*)(\/[^?#]*)([?#].*)?$/i.exec(reference);
@@ -18,8 +18,9 @@ function localReference(reference) {
   try { path = decodeURIComponent(match[2]); }
   catch (_) { throw new Error("Image file URLs must contain valid percent-encoded paths."); }
   if (/[\x00-\x1f\x7f]/.test(path)) throw new Error("Image file URLs must not contain control characters.");
-  // An escaped slash must not turn a local file URL into a network path.
-  if (/^\/[\\/]/.test(path)) throw new Error(LOCAL_ONLY);
+  // Encoded separators cannot occur inside a filename. Preserve literal
+  // backslashes on POSIX, where they are not directory separators.
+  if (/^\/[\\/]/.test(path) || /%2f/i.test(match[2]) || (/^\/[A-Za-z]:/.test(path) && /%5c/i.test(match[2]))) throw new Error(LOCAL_ONLY);
   return /^\/[A-Za-z]:[\\/]/.test(path) ? normalizePath(path.slice(1)) : path;
 }
 
@@ -31,7 +32,14 @@ function shareRoot(path) {
 
 export function resolveImagePath(icon, diagramPath) {
   let path = localReference(icon), base;
-  if (!isAbsolutePath(path)) {
+  if (/^[\\/](?!\/)/.test(path)) {
+    // On Windows a rooted reference inherits the document's volume, never
+    // the drive the desktop or CLI happened to launch from.
+    if (diagramPath) base = localReference(diagramPath);
+    const volume = base && volumeRoot(base);
+    if (volume) path = joinPath(volume, path.slice(1));
+    else if (path.startsWith("\\")) throw new Error(LOCAL_ONLY);
+  } else if (!isAbsolutePath(path)) {
     base = localReference(diagramPath);
     if (!isAbsolutePath(base)) throw new Error("Relative image references require an absolute diagram path.");
     path = joinPath(dirname(base), path);
@@ -48,8 +56,14 @@ export function resolveImagePath(icon, diagramPath) {
   const parts = [];
   for (const part of path.slice(root.length).split("/")) {
     if (!part || part === ".") continue;
-    if (part === "..") parts.pop();
-    else parts.push(part);
+    if (root === "/") {
+      // Only the filesystem can resolve link/.. correctly on POSIX.
+      if (part !== ".." || parts.length) parts.push(part);
+    } else if (part === "..") parts.pop();
+    else {
+      if (!isValidName(part, true)) throw new Error("Invalid Windows image path component: " + part);
+      parts.push(part);
+    }
   }
   return root + parts.join("/");
 }

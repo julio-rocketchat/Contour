@@ -2,10 +2,15 @@ import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
+import { normalizePath, volumeRoot } from './paths.js';
 
 export const mod = import.meta.dirname;
 export const home = process.env.HERDR_APP_HOME || join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'herdr-app');
-if (!isAbsolute(home)) throw new Error('Herdr home must be absolute.');
+// win32.isAbsolute also accepts paths rooted on the current drive. The
+// installer requires a fully qualified drive or share, independent of cwd.
+if (!isAbsolute(home) || (process.platform === 'win32' && !volumeRoot(normalizePath(home)))) {
+  throw new Error('Herdr home must be absolute.');
+}
 
 const run = promisify(execFile);
 export async function helper(name, args, timeout = 30000) {

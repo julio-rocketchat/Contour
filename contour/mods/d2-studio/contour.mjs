@@ -83,6 +83,7 @@ function validate(source, path, draft = false) {
 
 async function diagnostics(source, path) {
   const graph = parseDocument(source), issues = analyze(graph);
+  for (const message of graph.renderIssues) issues.push({kind:'incomplete-render', severity:'error', ids:[], message});
   for (const ref of new Set(graph.nodes.map(n => n.icon).filter(Boolean))) {
     try { await access(resolveImagePath(ref,path)); }
     catch (error) {
@@ -128,7 +129,7 @@ async function draw(command, source, path, ids, opts) {
     return captureDiagram({path,output,theme,scale,paper});
   }
   const { renderDiagram } = await import('./render.mjs');
-  return renderDiagram({source,path,ids,output,format,theme,scale,paper,padding,strength,background:!opts.transparent});
+  return renderDiagram({source,path,ids,output,format,theme,colors:opts.colors,scale,paper,padding,strength,background:!opts.transparent});
 }
 
 async function main(argv) {
@@ -154,6 +155,7 @@ async function main(argv) {
   const ids = opts.selection ? state.selection : opts.id;
   if (opts.selection && !ids.length) throw new Error('Nothing is selected.');
   if (live) {
+    if (opts.theme === undefined) opts.colors = state.colors;
     opts.theme ??= state.theme;
     opts.paper ??= state.paper;
     opts.strength = state.strength;

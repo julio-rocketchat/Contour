@@ -4,6 +4,7 @@ import CoreGraphics
 import CoreText
 import ImageIO
 import UniformTypeIdentifiers
+import CryptoKit
 
 struct ExportError: LocalizedError {
     let message: String
@@ -294,23 +295,38 @@ func color(_ input: String) throws -> CGColor {
     throw ExportError("Unsupported color: \(input)")
 }
 
+let appHome = ProcessInfo.processInfo.environment["HERDR_APP_HOME"].map { URL(fileURLWithPath: $0) }
+    ?? URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+let imageCache = appHome.appendingPathComponent("data/d2-studio-images", isDirectory: true).standardizedFileURL
+
 func imageData(_ path: String, mime: String) throws -> Data {
-    let url = URL(fileURLWithPath: path)
-    let info = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-    guard info.isRegularFile == true, let size = info.fileSize, size > 0, size <= 40 * 1024 * 1024 else { throw ExportError("Invalid cached image: \(path)") }
-    let data = try Data(contentsOf: url, options: .mappedIfSafe)
-    if mime == "image/svg+xml" { return try sanitizedSVG(data) }
+    let url = URL(fileURLWithPath: path).standardizedFileURL
+    let vector = mime == "image/svg+xml"
+    guard (vector || mime == "image/png"), url.pathExtension == (vector ? "svg" : "png"),
+        url.deletingLastPathComponent().path == imageCache.path else { throw ExportError("Invalid cached image path.") }
+    let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+    guard info.isRegularFile == true, info.isSymbolicLink != true, let size = info.fileSize,
+        size > 0, size <= (vector ? 4 : 40) * 1024 * 1024 else { throw ExportError("Invalid cached image: \(path)") }
+    let data = try Data(contentsOf: url)
+    let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    guard hash == url.deletingPathExtension().lastPathComponent else { throw ExportError("Cached image content does not match its name.") }
+    if vector { return try sanitizedSVG(data) }
     guard mime == "image/png", let source = CGImageSourceCreateWithData(data as CFData, nil),
         CGImageSourceGetType(source) as String? == UTType.png.identifier,
-        CGImageSourceGetCount(source) > 0 else { throw ExportError("Invalid cached PNG image: \(path)") }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+        let width = properties[kCGImagePropertyPixelWidth] as? Int,
+        let height = properties[kCGImagePropertyPixelHeight] as? Int,
+        width > 0, height > 0, width <= 8192, height <= 8192, width * height <= 32_000_000
+    else { throw ExportError("Invalid cached PNG image: \(path)") }
     return data
 }
 
-func draw(_ document: Document, in context: CGContext, pixelScale: Double) throws {
+func draw(_ document: Document, in context: CGContext, pixelScale: Double, canvasHeight: Double) throws {
     let viewport = document.viewport
     context.saveGState()
     defer { context.restoreGState() }
-    context.translateBy(x: 0, y: viewport.height * pixelScale)
+    // The PNG canvas rounds up to whole pixels. Align its top, not its bottom.
+    context.translateBy(x: 0, y: canvasHeight)
     context.scaleBy(x: pixelScale, y: -pixelScale)
     context.translateBy(x: -viewport.x, y: -viewport.y)
     context.setAllowsAntialiasing(true)
@@ -322,6 +338,9 @@ func draw(_ document: Document, in context: CGContext, pixelScale: Double) throw
     for primitive in document.scene.primitives {
         context.saveGState()
         defer { context.restoreGState() }
+        let alpha = primitive.opacity ?? 1
+        guard (0...1).contains(alpha) else { throw ExportError("Opacity must be between 0 and 1.") }
+        context.setAlpha(alpha)
         if primitive.type == "path" {
             guard let commands = primitive.commands else { throw ExportError("Missing path commands.") }
             let path = CGMutablePath()
@@ -341,17 +360,25 @@ func draw(_ document: Document, in context: CGContext, pixelScale: Double) throw
                 context.fillPath()
             }
             if let stroke = primitive.stroke {
+                let width = primitive.width ?? 1
+                guard width >= 0 else { throw ExportError("Negative stroke width.") }
+                if width == 0 { continue }
                 context.setStrokeColor(try color(stroke))
-                context.setLineWidth(primitive.width ?? 1)
+                context.setLineWidth(width)
+                context.setMiterLimit(4)
                 context.setLineCap(.butt)
                 context.setLineJoin(.miter)
-                if let dash = primitive.dash { context.setLineDash(phase: 0, lengths: dash.map { CGFloat($0) }) }
+                if let dash = primitive.dash, !dash.isEmpty {
+                    guard dash.allSatisfy({ $0 >= 0 }), dash.contains(where: { $0 > 0 }) else {
+                        throw ExportError("Invalid stroke dash lengths.")
+                    }
+                    context.setLineDash(phase: 0, lengths: (dash.count.isMultiple(of: 2) ? dash : dash + dash).map { CGFloat($0) })
+                }
                 context.addPath(path)
                 context.strokePath()
             }
         } else if primitive.type == "image" {
             guard let box = primitive.box, let filePath = primitive.filePath else { throw ExportError("Incomplete image primitive.") }
-            context.setAlpha(CGFloat(primitive.opacity ?? 1))
             let mime = primitive.mime ?? "image/png", data = try imageData(filePath, mime: mime)
             // Scene coordinates are top-down; cancel that flip for the image's
             // own pixels so PNG and PDF match the native image orientation.
@@ -375,7 +402,10 @@ func draw(_ document: Document, in context: CGContext, pixelScale: Double) throw
             guard let box = primitive.box, let family = primitive.fontFamily, let size = primitive.fontSize,
                 let ink = primitive.color, let lines = primitive.lines else { throw ExportError("Incomplete text primitive.") }
             context.clip(to: box.rect)
-            let base = CTFontCreateWithName(family as CFString, size, nil)
+            var base = CTFontCreateWithName(family as CFString, size, nil)
+            if family == "Geist Mono", CTFontCopyFamilyName(base) as String != family {
+                base = CTFontCreateWithName("Menlo" as CFString, size, nil)
+            }
             var traits: CTFontSymbolicTraits = []
             if primitive.bold == true { traits.insert(.boldTrait) }
             if primitive.italic == true { traits.insert(.italicTrait) }
@@ -391,7 +421,8 @@ func draw(_ document: Document, in context: CGContext, pixelScale: Double) throw
             let ascent = Double(CTFontGetAscent(font))
             let descent = Double(CTFontGetDescent(font))
             for line in lines where !line.text.isEmpty {
-                let text = CTLineCreateWithAttributedString(NSAttributedString(string: line.text, attributes: attributes))
+                let content = line.text.replacingOccurrences(of: "\t", with: "    ")
+                let text = CTLineCreateWithAttributedString(NSAttributedString(string: content, attributes: attributes))
                 let width = CTLineGetTypographicBounds(text, nil, nil, nil)
                 let x = line.x + (primitive.textAlign == "left" ? 0 : primitive.textAlign == "right" ? line.width - width : (line.width - width) / 2)
                 let baseline = line.y + (line.height - ascent - descent) / 2 + ascent
@@ -407,6 +438,34 @@ func draw(_ document: Document, in context: CGContext, pixelScale: Double) throw
     }
 }
 
+// Match only the href tokens emitted by the scene compiler. Stream replacements
+// so the cost stays linear even for diagrams with many large embedded images.
+func writeSVG(_ document: Document, to temporary: URL) throws {
+    guard let svg = document.svg else { throw ExportError("Missing SVG document.") }
+    let items = document.scene.primitives
+    var missing = Set(items.indices.filter { items[$0].type == "image" })
+    try Data().write(to: temporary, options: .withoutOverwriting)
+    let output = try FileHandle(forWritingTo: temporary)
+    defer { try? output.close() }
+    var cursor = svg.startIndex
+    while let token = svg.range(of: "href=\"d2-studio-image:", range: cursor..<svg.endIndex) {
+        guard let end = svg[token.upperBound...].firstIndex(of: "\""),
+            let index = Int(svg[token.upperBound..<end]), items.indices.contains(index),
+            items[index].type == "image", let path = items[index].filePath
+        else { throw ExportError("Unexpected SVG image reference.") }
+        missing.remove(index)
+        let mime = items[index].mime ?? "image/png"
+        let data = try imageData(path, mime: mime)
+        try output.write(contentsOf: Data(svg[cursor..<token.lowerBound].utf8))
+        try output.write(contentsOf: Data("href=\"data:\(mime);base64,".utf8))
+        try output.write(contentsOf: data.base64EncodedData())
+        try output.write(contentsOf: Data("\"".utf8))
+        cursor = svg.index(after: end)
+    }
+    if let index = missing.min() { throw ExportError("Missing SVG image reference: \(index)") }
+    try output.write(contentsOf: Data(svg[cursor...].utf8))
+}
+
 func export(_ document: Document, format: String, destination: URL) throws {
     guard document.viewport.width.isFinite, document.viewport.height.isFinite,
         document.viewport.width > 0, document.viewport.height > 0,
@@ -415,22 +474,14 @@ func export(_ document: Document, format: String, destination: URL) throws {
     let temporary = destination.deletingLastPathComponent().appendingPathComponent(".d2-export-\(UUID().uuidString).tmp")
     defer { try? manager.removeItem(at: temporary) }
     if format == "svg" {
-        guard var svg = document.svg else { throw ExportError("Missing SVG document.") }
-        for (index, primitive) in document.scene.primitives.enumerated() where primitive.type == "image" {
-            guard let filePath = primitive.filePath else { throw ExportError("Missing image file path.") }
-            let token = "href=\"d2-studio-image:\(index)\""
-            guard svg.contains(token) else { throw ExportError("Missing SVG image reference: \(index)") }
-            let mime = primitive.mime ?? "image/png", data = try imageData(filePath, mime: mime)
-            svg = svg.replacingOccurrences(of: token, with: "href=\"data:\(mime);base64,\(data.base64EncodedString())\"")
-        }
-        try Data(svg.utf8).write(to: temporary, options: .withoutOverwriting)
+        try writeSVG(document, to: temporary)
     } else if format == "png" {
         let wide = ceil(document.viewport.width * document.scale), high = ceil(document.viewport.height * document.scale)
         guard wide <= 32768, high <= 32768, wide * high <= 128_000_000 else { throw ExportError("PNG is too large; lower the export scale or use SVG/PDF.") }
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard let context = CGContext(data: nil, width: Int(wide), height: Int(high), bitsPerComponent: 8,
             bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw ExportError("Cannot allocate PNG canvas.") }
-        try draw(document, in: context, pixelScale: document.scale)
+        try draw(document, in: context, pixelScale: document.scale, canvasHeight: high)
         guard let image = context.makeImage(),
             let output = CGImageDestinationCreateWithURL(temporary as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw ExportError("Cannot create PNG output.") }
         CGImageDestinationAddImage(output, image, nil)
@@ -439,7 +490,7 @@ func export(_ document: Document, format: String, destination: URL) throws {
         var media = CGRect(x: 0, y: 0, width: document.viewport.width, height: document.viewport.height)
         guard let context = CGContext(temporary as CFURL, mediaBox: &media, nil) else { throw ExportError("Cannot create PDF output.") }
         context.beginPDFPage(nil)
-        do { try draw(document, in: context, pixelScale: 1) }
+        do { try draw(document, in: context, pixelScale: 1, canvasHeight: document.viewport.height) }
         catch { context.endPDFPage(); context.closePDF(); throw error }
         context.endPDFPage()
         context.closePDF()

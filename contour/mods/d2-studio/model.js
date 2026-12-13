@@ -320,8 +320,9 @@ function inspectEdge(source, chain, document, warn) {
       else if (path === "target-arrowhead.shape") values.endHead = value;
       else if (path === "style.stroke-width" || path === "style.stroke-dash") {
         const number = Number(value);
-        if (value !== "" && Number.isFinite(number) && number >= 0) values[path === "style.stroke-width" ? "width" : "dash"] = path === "style.stroke-width" ? number : number > 0;
-        else warn(`Invalid edge ${path} uses a canvas default; its source is preserved.`);
+        if (value === "" || !Number.isFinite(number) || number < 0) warn(`Invalid edge ${path} uses a canvas default; its source is preserved.`);
+        else if (path === "style.stroke-width") values.width = number;
+        else { values.dash = number > 0; values.dashLength = number; }
       } else if (!readTextAttribute(values, path, value, warn)) warn(`Edge attribute ${path} is preserved but not represented on the canvas.`);
     }
     if (statement.children) {
@@ -391,12 +392,12 @@ function indexDocument(source) {
     const id = parts[0];
     if (RESERVED.has(id)) {
       const layoutConfigOnly = id === "vars" && (
-        (parts.join(".") === "vars.d2-config.layout-engine" && scalar(source, statement.value) === "tala") ||
+        (parts.join(".") === "vars.d2-config.layout-engine" && statement.value.length > 0) ||
         (parts.length === 1 && statement.children?.length === 1 &&
           keyParts(statement.children[0].key)?.join(".") === "d2-config" &&
-          statement.children[0].children?.every(child => keyParts(child.key)?.join(".") === "layout-engine" && scalar(source, child.value) === "tala"))
+          statement.children[0].children?.every(child => keyParts(child.key)?.join(".") === "layout-engine"))
       );
-      if (!layoutConfigOnly && ["vars", "classes", "style", "layers", "scenarios", "steps", "grid-rows", "grid-columns", "near", "constraint"].includes(id)) {
+      if (!layoutConfigOnly && ["vars", "classes", "style", "layers", "scenarios", "steps", "legend", "theme", "grid-rows", "grid-columns", "near", "constraint"].includes(id)) {
         warn(`Root ${id} is preserved but not evaluated by the flat canvas.`);
       }
       continue;
@@ -451,7 +452,11 @@ function indexDocument(source) {
         if (Number.isFinite(number) && value !== "" && (!["width", "height"].includes(path) || number > 0)) {
           record.node[({ left: "x", top: "y" })[path] || path] = number;
         } else warn(`Non-numeric or invalid ${path} on ${record.node.id} uses a canvas default; source is preserved.`);
-      } else if (path === "label") { record.node.label = value; delete record.node.blockLanguage; }
+      } else if (path === "label") {
+        record.node.label = value;
+        delete record.node.blockLanguage;
+        if (value.includes("${") || statement.value[0].text.startsWith("@")) warn(`Variables and imports on ${record.node.id} are preserved but not evaluated.`);
+      }
       else if (path === "icon") {
         record.node.icon = value;
         if (value.includes("${")) warn(`Classes and variable substitutions on ${record.node.id} are preserved but not evaluated.`);
@@ -463,13 +468,18 @@ function indexDocument(source) {
       else if (path === "style.stroke") record.node.stroke = value;
       else if (path === "style.stroke-width") record.node.strokeWidth = Number(value);
       else if (path==="style.opacity" && value!=="" && Number(value)>=0 && Number(value)<=1) record.node.opacity=Number(value);
-      else if (path === "style.stroke-dash") record.node.dashed = Number(value) > 0;
+      else if (path === "style.stroke-dash") {
+        record.node.dashLength = Number(value);
+        record.node.dashed = record.node.dashLength > 0;
+      }
       else if (path === "style.shadow") record.node.shadow = value === "true";
       else if (path === "style.border-radius") {
         const radius = Number(value);
         if (value !== "" && Number.isFinite(radius) && radius >= 0) record.node.borderRadius = radius;
       }
-      else if (!readTextAttribute(record.node, path, value, warn) && (path === "class" || value.includes("${"))) warn(`Classes and variable substitutions on ${record.node.id} are preserved but not evaluated.`);
+      else if (!readTextAttribute(record.node, path, value, warn) && !["link", "tooltip", "direction"].includes(path)) {
+        warn(`Attribute ${path} on ${record.node.id} is preserved but not represented on the canvas.`);
+      }
     }
     if (statement.children) {
       // Attribute blocks are traversed only as attributes, never as node blocks.
@@ -530,6 +540,9 @@ function indexDocument(source) {
     if (members.length && !attributes.has("left")) Object.assign(node,frameBounds(members));
     node.fill ??= "transparent";
   }
+  // Grid layout is intentional; asset availability is checked for the exported
+  // selection. Everything omitted or substituted above must be surfaced first.
+  const renderIssues = warnings.slice();
   for (const { node } of nodes.values()) {
     if (node.shape === "image" && (typeof node.icon !== "string" || !node.icon.trim())) {
       warn(`Image ${node.id} has no usable icon. Set its icon to a local image path or import an image; a missing-image placeholder is shown.`);
@@ -538,7 +551,7 @@ function indexDocument(source) {
   if ([...nodes.values()].some(record => !record.attributes.has("left") || !record.attributes.has("top"))) {
     warn("Unpositioned nodes use a deterministic editor grid, not the D2 layout engine. Moving a node writes native left/top attributes.");
   }
-  return { document, nodes, edges, chains, warnings, blocked, used, unsupported };
+  return { document, nodes, edges, chains, warnings, renderIssues, blocked, used, unsupported };
 }
 
 export function declarationRange(source,nodeId,edgeId) {
@@ -558,6 +571,7 @@ export function parseDocument(source) {
       ...(edge.waypoints && { waypoints: edge.waypoints.map(p=>({...p})) }),
     }))),
     warnings: model.warnings,
+    renderIssues: model.renderIssues,
   };
 }
 

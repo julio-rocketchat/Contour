@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseDocument } from '../model.js';
 import { analyze, improve } from '../quality.js';
+import { edgeRoute, hitEdge, hitNode, invalidateRoutes, nearbyNodes } from '../geometry.js';
 
 const node = (id, x, y, w = 80, h = 60) =>
   `${id}: {left: ${x - w / 2}; top: ${y - h / 2}; width: ${w}; height: ${h}}\n`;
 const issues = source => analyze(parseDocument(source));
 const horizontal = node('a', -240, 0) + node('b', 240, 0);
 const vertical = node('c', 0, -160) + node('d', 0, 160);
+const distantNodes = Array.from({ length: 36 }, (_, i) => node(`n${i}`, 1200 + i * 120, 0)).join('');
 
 test('nested frames are not obstacles, but overlapping sibling shapes are reported with public IDs', () => {
   const shapes = node('scope.team.a', 0, 0) + node('scope.team.b', 60, 0) + node('scope.team.c', 140, 0);
@@ -111,4 +113,60 @@ test('overlapping bounding corners alone do not count as an overlap', () => {
     assert.deepEqual(issues(shapes + node('b', 50, 50, 60, 60)), []);
     assert.deepEqual(issues(shapes + node('b', 20, 20, 60, 60)).map(i => i.kind), ['node-overlap']);
   }
+});
+
+test('validation includes displaced labels far from their routes in document order', () => {
+  const source = horizontal + node('c', -240, 400) + node('d', 240, 400) + node('far', 0, -44) +
+    distantNodes + 'a -> b: Hello\nc -> d: Hello # @d2-studio {"labelOffset":{"x":0,"y":-400}}\n';
+  assert.deepEqual(issues(source).map(({ kind, ids }) => [kind, ...ids]), [
+    ['label-node', '(a -> b)[0]', 'far'],
+    ['label-overlap', '(a -> b)[0]', '(c -> d)[0]'],
+    ['label-node', '(c -> d)[0]', 'far'],
+  ]);
+});
+
+test('a later label repair sees the new position of each earlier label', () => {
+  const source = horizontal + distantNodes + 'a -> b: Hello # @d2-studio {"routing":"straight"}\n'.repeat(3);
+  const fixed = improve(source);
+  assert.deepEqual(issues(fixed), []);
+  assert.equal(improve(fixed), fixed);
+});
+
+test('moving an obstacle refreshes both route and hit candidates, retaining paint order', () => {
+  const { nodes, edges } = parseDocument(horizontal + node('wall', 0, 360) + distantNodes + 'a -> b\n');
+  const point = { x: 0, y: 0 }, wall = nodes[2];
+  invalidateRoutes(nodes);
+  assert.equal(hitEdge(edges, nodes, point), edges[0]);
+  assert.equal(hitNode(nodes, point), null);
+  wall.y -= 360;
+  nodes.push({ ...wall, id: 'front', x: wall.x + 10 });
+  invalidateRoutes(nodes);
+  assert.deepEqual(nearbyNodes(nodes, point, 5).map(n => n.id), ['wall', 'front']);
+  assert.equal(hitNode(nodes, point).id, 'front');
+  assert.equal(hitEdge(edges, nodes, point), null);
+});
+
+test('reusing an edge does not freeze lane, branch or standalone obstacle changes', () => {
+  const { nodes, edges: [edge] } = parseDocument(horizontal + node('wall', 0, 0) + distantNodes + 'a -> b\n');
+  const route = () => edgeRoute(edge, nodes[0], nodes[1], nodes);
+  analyze({ nodes, edges: [edge] });
+  assert.ok(route().some(p => p.y !== 0));
+  nodes[2].container = true;
+  assert.ok(route().every(p => p.y === 0));
+  invalidateRoutes(nodes);
+  edge.lane = 0.5;
+  edge.lanes = 2;
+  assert.ok(route()[0].y > 0);
+  edge.lane = -0.5;
+  assert.ok(route()[0].y < 0);
+  delete edge.lane;
+  delete edge.lanes;
+  nodes[1].y += 160;
+  edge.sourcePort = 'right';
+  edge.targetPort = 'left';
+  invalidateRoutes(nodes);
+  const initial = route();
+  edge.branch = 'out';
+  assert.notDeepEqual(route(), initial);
+  assert.deepEqual(route(), edgeRoute({ ...edge }, nodes[0], nodes[1], nodes));
 });

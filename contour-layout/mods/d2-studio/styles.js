@@ -1,5 +1,5 @@
 import { parseDocument, patchNodes, patchEdge } from "./model.js";
-import { textStyle } from "./text.js";
+import { fitNodeChanges, textStyle } from "./text.js";
 
 const TEXT = ["fontFamily", "fontSize", "fontColor", "bold", "italic", "textAlign", "verticalAlign", "wrap"];
 const SHARED = [...TEXT, "stroke"];
@@ -71,7 +71,7 @@ export function applyStyles(source, nodeIds, edgeIds, style) {
   for (const node of nodes) {
     if (node.anchor || !selectedNodes.has(node.id)) continue;
     const patch = stylePatch(node, "node", style.values, style.kind, true);
-    if (Object.keys(patch).length) updates.push([node.id, patch]);
+    if (Object.keys(patch).length) updates.push([node.id, fitNodeChanges(node, patch)]);
   }
   if (updates.length) source = patchNodes(source, updates);
   for (const edge of edges) {

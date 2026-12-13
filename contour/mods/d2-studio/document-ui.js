@@ -118,6 +118,7 @@ export class SaveDialog {
     this.filename.set_value(`${name}.d2`);
     this.folder = path ? dirname(path) : normalizePath(home());
     this.error = "";
+    this.historyError = false;
     this.active = true;
     this.filename.focus();
     cx.notify();
@@ -158,17 +159,18 @@ export class SaveDialog {
     }
   }
 
-  async submit(cx) {
+  async submit(cx, currentOnly = false) {
     if (!this.active || this.busy || this.view.saving) return false;
     let filename;
     try {filename=diagramName(this.filename.value(), hostWindow().platform === "windows")+".d2";}
     catch(error) {this.error=error.message;cx.notify();return false;}
     this.busy = true;
     this.error = "";
+    this.historyError = false;
     cx.notify();
     let saved = false;
     try {
-      saved = await this.view.saveAs(joinPath(this.folder, filename), cx);
+      saved = await this.view.saveAs(joinPath(this.folder, filename), cx, currentOnly);
       if (!saved) this.error = this.view.error || "Could not save the diagram. Try another name or folder, then Save again.";
     } catch (error) {
       this.error = `${String(error)}. Try another name or folder, then Save again.`;
@@ -198,6 +200,8 @@ export class SaveDialog {
           .child(div().id("save-folder-path").flex_1().min_w(0).text_size(12).text_color(colors.muted).truncate().tooltip(this.folder).child(this.folder))
           .child(button("save-change-folder", "Change folder", cx => cx.spawn(async cx => this.changeFolder(cx)), colors).disabled(disabled))));
     if (this.error) content.child(div().id("save-dialog-error").text_size(12).text_color(colors.error).child(this.error));
+    if (this.historyError) content.child(button("save-current", "Save current diagram without undo history",
+      cx => cx.spawn(async cx => this.submit(cx, true)), colors).disabled(disabled));
     content.child(h_flex().gap(8).justify_end()
       .child(button("save-cancel", "Cancel", cx => this.close(cx), colors).disabled(disabled))
       .child(button("save-submit", this.view.saving ? "Saving…" : this.view.path ? "Save a Copy" : "Save", cx => cx.spawn(async cx => this.submit(cx)), colors, { primary: true }).disabled(disabled)));

@@ -68,7 +68,7 @@ test('bulk changes distinguish line width from geometry and skip hidden free end
   const result = parseDocument(pasted);
   assert.deepEqual(result.nodes[0], { ...nodes[0], stroke: 'navy', fill: 'pink', italic: true });
   assert.deepEqual(result.nodes[1], nodes[1]);
-  assert.deepEqual(result.edges, [{ ...edge, width: 2, dash: false, stroke: 'navy', italic: true }]);
+  assert.deepEqual(result.edges, [{ ...edge, width: 2, dash: false, dashLength: 0, stroke: 'navy', italic: true }]);
 });
 
 test('copying the default line removes native width overrides instead of writing a fractional D2 width', () => {

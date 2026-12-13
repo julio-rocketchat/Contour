@@ -1,6 +1,7 @@
 import { parseDocument, patchNodes, patchEdge } from "./model.js";
 import { edgeRoute } from "./geometry.js";
-import { createMove, previewMove } from "./selection.js";
+import { parent } from "./hierarchy.js";
+import { translatedNode } from "./selection.js";
 
 const OPERATIONS = new Set(["left", "hcenter", "right", "top", "vcenter", "bottom", "distribute-h", "distribute-v", "row", "column"]);
 
@@ -19,17 +20,27 @@ function routeBounds(route) {
 export function arrangeSelection(source, nodeIds, edgeIds, operation) {
   if (!OPERATIONS.has(operation)) return source;
   const { nodes, edges } = parseDocument(source);
-  const byId = new Map(nodes.map(node => [node.id, node]));
+  const byId = new Map(), nodeItems = new Map(), items = [];
   const pickedNodes = new Set(nodeIds), pickedEdges = new Set(edgeIds);
-  const selected = new Set(nodes.filter(node => !node.anchor && pickedNodes.has(node.id)).map(node => node.id));
-  const items = [];
+  // The parser emits parents before children, even for implicit containers.
+  // Let every descendant inherit the outermost selected frame's translation.
   for (const node of nodes) {
-    if (selected.has(node.id)) items.push({ node, box: node, dx: 0, dy: 0 });
+    byId.set(node.id, node);
+    if (node.anchor) continue;
+    const owner = nodeItems.get(parent(node.id));
+    if (owner) nodeItems.set(node.id, owner);
+    else if (pickedNodes.has(node.id)) {
+      const item = { box: node, dx: 0, dy: 0 };
+      nodeItems.set(node.id, item);
+      items.push(item);
+    }
   }
   for (const edge of edges) {
-    if (!pickedEdges.has(edge.id) || selected.has(edge.source) || selected.has(edge.target)) continue;
-    const route = edgeRoute(edge, byId.get(edge.source), byId.get(edge.target), nodes);
-    items.push({ edge, box: routeBounds(route), dx: 0, dy: 0 });
+    if (!pickedEdges.has(edge.id)) continue;
+    const start = byId.get(edge.source), end = byId.get(edge.target);
+    if (!start.anchor || !end.anchor) continue;
+    const route = edgeRoute(edge, start, end, nodes);
+    items.push({ edge, start, end, box: routeBounds(route), dx: 0, dy: 0 });
   }
   const distribute = operation === "distribute-h" || operation === "distribute-v";
   if (items.length < (distribute ? 3 : 2)) return source;
@@ -67,35 +78,32 @@ export function arrangeSelection(source, nodeIds, edgeIds, operation) {
     for (const item of items) item[delta] = position - item.box[axis] - item.box[size] * fraction;
   }
 
-  const nodeDeltas = new Map();
+  // Round the translation once, not each child position independently.
   for (const item of items) {
-    if (item.node && (item.dx !== 0 || item.dy !== 0)) nodeDeltas.set(item.node.id, item);
+    item.dx = Math.round(item.dx);
+    item.dy = Math.round(item.dy);
   }
-  // Plans capture the original clipped endpoints before any real shape is moved.
-  const arrowMoves = [];
-  for (const item of items) {
-    if (!item.edge || (item.dx === 0 && item.dy === 0)) continue;
-    const plan = createMove(nodes, edges, new Set(), new Set([item.edge.id]));
-    previewMove(plan, item.dx, item.dy);
-    arrowMoves.push({ item, moved: plan.edges[0] });
+  const updates = [];
+  for (const [id, { dx, dy }] of nodeItems) {
+    if (!dx && !dy) continue;
+    const node = byId.get(id);
+    updates.push(translatedNode(node, node, dx, dy));
   }
-  if (nodeDeltas.size) source = patchNodes(source, Array.from(nodeDeltas, ([id, item]) =>
-    [id, { x: Math.round(item.node.x + item.dx), y: Math.round(item.node.y + item.dy) }]));
-  for (const { item, moved } of arrowMoves) {
+  if (updates.length) source = patchNodes(source, updates);
+  for (const { edge, start, end, dx, dy } of items) {
+    if (!edge || (!dx && !dy)) continue;
     const changes = {
-      sourcePoint: { x: Math.round(moved.sourceOrigin.x + item.dx), y: Math.round(moved.sourceOrigin.y + item.dy) },
-      targetPoint: { x: Math.round(moved.targetOrigin.x + item.dx), y: Math.round(moved.targetOrigin.y + item.dy) },
-      sourcePort: null, targetPort: null,
+      sourcePoint: { x: start.x + dx, y: start.y + dy },
+      targetPoint: { x: end.x + dx, y: end.y + dy },
     };
-    if (moved.via) changes.via = { x: moved.via.x + item.dx, y: moved.via.y + item.dy };
-    if (moved.bendHandle) changes.bend = moved.edge.bend;
-    source = patchEdge(source, item.edge.id, changes);
+    if (edge.via) changes.via = { x: edge.via.x + dx, y: edge.via.y + dy };
+    source = patchEdge(source, edge.id, changes);
   }
   // Waypoints on attached arrows follow the average endpoint motion. In particular,
   // moving only one endpoint must not drag an outside shape or a shared anchor.
   for (const edge of edges) {
     if (!edge.via) continue;
-    const from = nodeDeltas.get(edge.source), to = nodeDeltas.get(edge.target);
+    const from = nodeItems.get(edge.source), to = nodeItems.get(edge.target);
     if (!from && !to) continue;
     const dx = ((from?.dx ?? 0) + (to?.dx ?? 0)) / 2;
     const dy = ((from?.dy ?? 0) + (to?.dy ?? 0)) / 2;

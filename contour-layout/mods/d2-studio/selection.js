@@ -1,49 +1,62 @@
 import { selectedTree } from "./hierarchy.js";
 import { patchNodes, patchEdge } from "./model.js";
-import { edgeHandles, bendEdge } from "./geometry.js";
 
-function pointEndpoint(node, point) {
-  // A detached endpoint must not hide its former shape from obstacle routing.
-  return { ...node, id: Symbol(node.id), anchor: true, width: 1, height: 1, x: point.x, y: point.y };
+export function pointPlan(point) {
+  return point && { original: point, preview: { ...point } };
+}
+
+// Pin the computed dimensions when positioning an implicit D2 container.
+// Once it has a left attribute its frame is no longer derived from its children.
+export function translatedNode(node, origin, dx, dy) {
+  const position = { x: origin.x + dx, y: origin.y + dy };
+  if (node.container && !node.pinned) {
+    position.width = node.width;
+    position.height = node.height;
+  }
+  return [node.id, position];
 }
 
 export function createMove(nodes, edges, nodeIds, edgeIds) {
   nodeIds = selectedTree(nodes,nodeIds);
-  const byId = new Map(nodes.map(node => [node.id, node]));
-  const selected = new Set();
-  const movedNodes = [];
+  const plan = { nodeIds, nodes: [], edges: [], overrides: new Map(), dx: 0, dy: 0 };
+  const byId = edgeIds.size ? new Map() : null;
   for (const node of nodes) {
-    if (!node.anchor && nodeIds.has(node.id)) {
-      selected.add(node.id);
-      movedNodes.push({ node, x: node.x, y: node.y });
+    byId?.set(node.id, node);
+    if (node.anchor || !nodeIds.has(node.id)) continue;
+    const { x, y, width, height } = node;
+    plan.nodes.push({ node, x, y, width, height });
+  }
+
+  // Only free endpoints participate in an edge transform. A hidden anchor
+  // shared with an unselected edge needs a private preview and a split on save.
+  const fixed = new Set(), anchors = new Map();
+  if (byId) for (const edge of edges) {
+    if (edgeIds.has(edge.id)) continue;
+    if (byId.get(edge.source).anchor) fixed.add(edge.source);
+    if (byId.get(edge.target).anchor) fixed.add(edge.target);
+  }
+  function track(node) {
+    if (!node.anchor) return null;
+    let item = anchors.get(node.id);
+    if (!item) {
+      const split = fixed.has(node.id);
+      item = { node: split ? { ...node } : node, x: node.x, y: node.y, split };
+      anchors.set(node.id, item);
+      plan.nodes.push(item);
     }
+    return item.split ? item : null;
   }
-  const overrides = new Map(), movedEdges = [];
   for (const edge of edges) {
-    const source = byId.get(edge.source), target = byId.get(edge.target);
     const picked = edgeIds.has(edge.id);
-    const translateVia = !!edge.via && (picked || (selected.has(edge.source) && selected.has(edge.target)));
-    if (!picked && !translateVia) continue;
-    const detachSource = picked && !selected.has(edge.source);
-    const detachTarget = picked && !selected.has(edge.target);
-    const handles = detachSource || detachTarget ? edgeHandles(edge, source, target, nodes) : null;
-    const sourcePoint = detachSource ? pointEndpoint(source, handles.source) : null;
-    const targetPoint = detachTarget ? pointEndpoint(target, handles.target) : null;
-    const override = picked ? { source, target } : null;
-    if (override) overrides.set(edge.id, override);
-    movedEdges.push({
-      edge, source, target, sourcePoint, targetPoint, override,
-      sourceOrigin: sourcePoint ? { x: sourcePoint.x, y: sourcePoint.y } : null,
-      targetOrigin: targetPoint ? { x: targetPoint.x, y: targetPoint.y } : null,
-      originalVia: edge.via,
-      via: translateVia ? { x: edge.via.x, y: edge.via.y } : null,
-      translatedVia: translateVia ? { x: edge.via.x, y: edge.via.y } : null,
-      bend: edge.bend,
-      bendHandle: edge.routing === "curved" && handles ? handles.bend : null,
-      translatedHandle: edge.routing === "curved" && handles ? { x: handles.bend.x, y: handles.bend.y } : null,
-    });
+    if (!picked && (!(edge.via || edge.waypoints?.length) || !nodeIds.has(edge.source) || !nodeIds.has(edge.target))) continue;
+    const source = picked && byId.get(edge.source), target = picked && byId.get(edge.target);
+    const sourcePoint = picked && track(source), targetPoint = picked && track(target);
+    if (sourcePoint || targetPoint) {
+      plan.overrides.set(edge.id, { source: sourcePoint?.node ?? source, target: targetPoint?.node ?? target });
+    }
+    plan.edges.push({ edge, source, target, sourcePoint, targetPoint, via: pointPlan(edge.via) });
   }
-  return { nodes: movedNodes, edges: movedEdges, allNodes: nodes, overrides, dx: 0, dy: 0 };
+  return plan;
 }
 
 export function previewMove(plan, dx, dy) {
@@ -53,67 +66,32 @@ export function previewMove(plan, dx, dy) {
     item.node.x = item.x + dx;
     item.node.y = item.y + dy;
   }
-  for (const item of plan.edges) {
-    if (item.sourcePoint) {
-      item.sourcePoint.x = item.sourceOrigin.x + dx;
-      item.sourcePoint.y = item.sourceOrigin.y + dy;
-    }
-    if (item.targetPoint) {
-      item.targetPoint.x = item.targetOrigin.x + dx;
-      item.targetPoint.y = item.targetOrigin.y + dy;
-    }
-    if (item.override) {
-      item.override.source = moving && item.sourcePoint ? item.sourcePoint : item.source;
-      item.override.target = moving && item.targetPoint ? item.targetPoint : item.target;
-    }
-    if (item.via) {
-      item.translatedVia.x = item.via.x + dx;
-      item.translatedVia.y = item.via.y + dy;
-      item.edge.via = moving ? item.translatedVia : item.originalVia;
-    }
-    if (item.bendHandle) {
-      item.translatedHandle.x = item.bendHandle.x + dx;
-      item.translatedHandle.y = item.bendHandle.y + dy;
-      item.edge.bend = moving ? bendEdge(item.edge, item.override.source, item.override.target,
-        item.translatedHandle, plan.allNodes).bend : item.bend;
-    }
+  // Bends and manual waypoints are relative to the endpoints. Only via is absolute.
+  for (const { edge, via } of plan.edges) {
+    if (!via) continue;
+    via.preview.x = via.original.x + dx;
+    via.preview.y = via.original.y + dy;
+    edge.via = moving ? via.preview : via.original;
   }
   plan.dx = dx;
   plan.dy = dy;
 }
 
 export function moveSource(source, plan) {
-  const { dx, dy } = plan;
+  const dx = Math.round(plan.dx), dy = Math.round(plan.dy);
   if (dx === 0 && dy === 0) return source;
-  const roundedNodes = new Map();
   const updates = [];
   for (const item of plan.nodes) {
-    const x = Math.round(item.x + dx), y = Math.round(item.y + dy);
-    roundedNodes.set(item.node.id, { ...item.node, x, y });
-    updates.push([item.node.id, { x, y, width: item.node.width, height: item.node.height }]);
+    if (!item.split) updates.push(translatedNode(item.node, item, dx, dy));
   }
   if (updates.length) source = patchNodes(source, updates);
-  const allNodes = plan.allNodes.map(node => roundedNodes.get(node.id) ?? node);
-  for (const item of plan.edges) {
+  for (const { edge, sourcePoint, targetPoint, via } of plan.edges) {
+    if (!sourcePoint && !targetPoint && !via) continue;
     const changes = {};
-    let sourceNode = roundedNodes.get(item.source.id) ?? item.source;
-    let targetNode = roundedNodes.get(item.target.id) ?? item.target;
-    if (item.sourcePoint) {
-      changes.sourcePoint = { x: Math.round(item.sourceOrigin.x + dx), y: Math.round(item.sourceOrigin.y + dy) };
-      changes.sourcePort = null;
-      sourceNode = { ...item.sourcePoint, ...changes.sourcePoint };
-    }
-    if (item.targetPoint) {
-      changes.targetPoint = { x: Math.round(item.targetOrigin.x + dx), y: Math.round(item.targetOrigin.y + dy) };
-      changes.targetPort = null;
-      targetNode = { ...item.targetPoint, ...changes.targetPoint };
-    }
-    if (item.via) changes.via = { x: Math.round(item.via.x + dx), y: Math.round(item.via.y + dy) };
-    if (item.bendHandle) {
-      const handle = { x: item.bendHandle.x + dx, y: item.bendHandle.y + dy };
-      changes.bend = bendEdge(item.edge, sourceNode, targetNode, handle, allNodes).bend;
-    }
-    if (Object.keys(changes).length) source = patchEdge(source, item.edge.id, changes);
+    if (sourcePoint) changes.sourcePoint = { x: sourcePoint.x + dx, y: sourcePoint.y + dy };
+    if (targetPoint) changes.targetPoint = { x: targetPoint.x + dx, y: targetPoint.y + dy };
+    if (via) changes.via = { x: via.original.x + dx, y: via.original.y + dy };
+    source = patchEdge(source, edge.id, changes);
   }
   return source;
 }

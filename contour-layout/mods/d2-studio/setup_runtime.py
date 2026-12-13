@@ -23,7 +23,8 @@ def prepare(home):
     if sys.platform not in ('linux', 'win32') or sys.version_info[:2] != (3, 12):
         raise ValueError('Linux and Windows require Python 3.12 with venv and pip.')
     if sys.platform == 'linux':
-        clipboard = 'wl-paste' if os.environ.get('WAYLAND_DISPLAY') else 'xclip'
+        wayland = os.environ.get('WAYLAND_DISPLAY') or os.environ.get('WAYLAND_SOCKET')
+        clipboard = 'wl-paste' if wayland else 'xclip'
         if not shutil.which(clipboard):
             print('For image paste, install ' + ('wl-clipboard' if clipboard == 'wl-paste' else clipboard), file=sys.stderr)
     runtime = home / 'contour-runtime'
@@ -45,7 +46,7 @@ def prepare(home):
         subprocess.run([python, '-I', '-c', 'import PIL.Image, pillow_heif, defusedxml, resvg_py, skia'], check=True)
         if install:
             shutil.copyfile(requirements, marker)
-    except (OSError, subprocess.SubprocessError, KeyboardInterrupt):
+    except (OSError, ValueError, subprocess.SubprocessError, KeyboardInterrupt):
         if created:
             shutil.rmtree(runtime)
         raise

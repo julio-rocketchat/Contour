@@ -3,23 +3,10 @@ import { tmpdir } from 'node:os';
 import { extname, isAbsolute, join } from 'node:path';
 import { helper, home } from './agent-env.mjs';
 import { PALETTES } from './design.js';
-import { prepareExport } from './export-scene.js';
-import { invalidateRoutes } from './geometry.js';
-import { selectedTree } from './hierarchy.js';
+import { prepareExport, selectForExport } from './export-scene.js';
 import { resolveImagePath } from './image-paths.js';
 import { assertEditable, nodeKey, parseDocument } from './model.js';
 import { diagramIds } from './operations.js';
-
-function selection(graph, ids) {
-  if (ids === undefined) return graph;
-  if (!Array.isArray(ids) || !ids.length) throw new Error('Choose at least one node or arrow to render.');
-  const { nodeIds, edgeIds } = diagramIds(graph).selection(ids);
-  const included = selectedTree(graph.nodes, nodeIds);
-  return {
-    nodes: graph.nodes.filter(node => included.has(node.id)),
-    edges: graph.edges.filter(edge => edgeIds.has(edge.id) || (included.has(edge.source) && included.has(edge.target))),
-  };
-}
 
 // Both native helpers consume file inputs, not diagram contents in argv.
 async function withInput(document, run) {
@@ -76,7 +63,7 @@ async function loadImages(nodes, path) {
   await load(files);
 }
 
-export async function renderDiagram({ source, path, output, format, theme = 'dark', scale = 2,
+export async function renderDiagram({ source, path, output, format, theme = 'dark', colors = PALETTES[theme], scale = 2,
   paper = 'plain', strength = 24, background = true, padding = 24, ids }) {
   if (typeof path !== 'string' || !isAbsolute(path)) throw new Error('An absolute diagram path is required.');
   if (typeof output !== 'string' || !isAbsolute(output)) throw new Error('An absolute export destination is required.');
@@ -86,13 +73,10 @@ export async function renderDiagram({ source, path, output, format, theme = 'dar
   }
   assertEditable(source);
   const graph = parseDocument(source);
-  const { nodes, edges } = selection(graph, ids);
-  if (!nodes.length && !edges.length) throw new Error(['No canvas objects to render.', ...graph.warnings].join(' '));
-  await loadImages(nodes, path);
-  // This graph is private and will not be mutated during export. One revision
-  // avoids a full obstacle snapshot per adaptive edge.
-  invalidateRoutes(graph.nodes);
-  const document = prepareExport({ nodes, edges, routingNodes: graph.nodes, colors: PALETTES[theme],
+  const selection = ids === undefined ? undefined : diagramIds(graph).selection(ids);
+  const snapshot = selectForExport(graph, selection);
+  await loadImages(snapshot.nodes, path);
+  const document = prepareExport({ ...snapshot, colors,
     format, scale, paper, strength, background, padding });
   if (document.svg && !document.scene.primitives.some(item => item.type === 'image')) {
     await writeFile(output, document.svg, { flag: 'wx' });

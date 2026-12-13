@@ -13,15 +13,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check(home):
-    env = dict(os.environ, HERDR_APP_HOME=str(home), HERDR_TELEMETRY='0', HERDR_APP_NO_UPDATE='1')
+    # A check started in a Herdr terminal must not inherit its core session.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('HC_', 'HERDR_'))}
+    env.update(HERDR_APP_HOME=str(home), HERDR_TELEMETRY='0', HERDR_APP_NO_UPDATE='1',
+               HC_SESSION=home.parent.name, PYTHONUTF8='1')
     mod = home / 'mods/d2-studio'
     install = [sys.executable, ROOT / 'install.py', '--cli', '--bin-dir', home / 'bin']
     subprocess.run(install, env=env, check=True)
     subprocess.run([*install, '--layout'], env=env, check=True)
     launcher = home / 'bin' / ('contour.cmd' if os.name == 'nt' else 'contour')
     assert launcher.exists()
-    report = subprocess.check_output([launcher, 'inspect', ROOT / 'examples/canvas/delivery.d2', '--id', 'compile'], env=env)
-    assert json.loads(report)['nodes'][0]['label'] == 'Build'
+    document = home / 'Entrega & 配送.d2'
+    shutil.copyfile(ROOT / 'examples/canvas/delivery.d2', document)
+    # Let cmd.exe run the launcher by name, without treating its directory as
+    # command text or losing the quotes around the document argument.
+    command = [os.environ['COMSPEC'], '/d', '/c', launcher.name] if os.name == 'nt' else [launcher]
+    report = subprocess.check_output([*command, 'inspect', document, '--id', 'compile', '--source'],
+                                     cwd=launcher.parent, env=env, timeout=30)
+    inspected = json.loads(report)
+    assert inspected['nodes'][0]['label'] == 'Build' and inspected['source'] == document.read_bytes().decode()
     layout = home / 'layouts/herdr-contour.json'
     assert layout.read_bytes() == (ROOT / 'contour-layout/layouts/herdr-contour.json').read_bytes()
     layout.write_bytes(b'local edits')
@@ -44,13 +54,18 @@ def check(home):
     target = workspace / 'Plan α.d2'
     target.write_bytes(b'keep')
     run('desktop.py', 'rename', source, target, fail=True)
-    assert target.read_bytes() == b'keep'
+    assert target.read_bytes() == b'keep' and source.read_text(encoding='utf-8') == 'a -> b: café'
     target.unlink()
+    if os.name == 'posix':
+        target.symlink_to(workspace / 'missing')
+        run('desktop.py', 'rename', source, target, fail=True)
+        assert target.is_symlink() and source.is_file()
+        target.unlink()
     run('desktop.py', 'rename', source, target)
     assert not source.exists() and target.read_text(encoding='utf-8') == 'a -> b: café'
     shutil.copyfile(target, workspace / 'dependency.d2')
     source.write_text('...@dependency.d2', encoding='utf-8')
-    svg = workspace / 'diagram.svg'
+    svg = workspace / 'Build & 設計.svg'
     run('desktop.py', 'd2', source, workspace, '20', 'file', '-', svg)
     assert 'café' in svg.read_text(encoding='utf-8')
     run('desktop.py', 'remove', svg)
@@ -78,7 +93,7 @@ def check(home):
         for test in ('image_backend.py', 'export_backend.py'):
             subprocess.run([python, '-B', '-X', 'utf8', mod / 'tests' / test], check=True, env=env)
     if len(sys.argv) == 2:
-        subprocess.run([python, ROOT / 'tools/visual_check.py', sys.argv[1]], env=env, check=True)
+        subprocess.run([python, '-B', '-X', 'utf8', ROOT / 'tools/visual_check.py', sys.argv[1], home], env=env, check=True)
     # The installer must leave a customized mod alone.
     (mod / 'main.js').write_bytes(b'local changes')
     assert subprocess.run(install, env=env).returncode and (mod / 'main.js').read_bytes() == b'local changes'
@@ -88,4 +103,4 @@ def check(home):
 if __name__ == '__main__':
     # Keep the local core's Unix socket below the macOS sockaddr_un limit.
     with tempfile.TemporaryDirectory(dir='/tmp' if os.name == 'posix' else None) as tmp:
-        check(Path(tmp) / 'Contour home')
+        check(Path(tmp) / 'Contour 台')

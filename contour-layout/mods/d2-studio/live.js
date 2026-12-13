@@ -101,6 +101,7 @@ export class LiveSession {
         selection:[...Array.from(v.selection, n => ids.node(n)), ...Array.from(v.edgeSelection, e => ids.edge(e))],
         viewport:{x:-x/zoom, y:-y/zoom, width:v.size.width/zoom, height:v.size.height/zoom, zoom},
         theme:v.appearance === 'system' ? (v.colors.light ? 'light' : 'dark') : v.appearance, paper:v.background,
+        ...(v.appearance === 'system' && { colors:v.palette }),
         strength:v.gridStrength, pending:v.review.pending?.title || null, source:v.source
       };
     }

@@ -1,4 +1,5 @@
 import { parseDocument, patchAppearance } from "./model.js";
+import { fitNodeChanges } from "./text.js";
 
 // Four tonal steps, light to dark. Each tuple has an ink chosen for its fill.
 export const TONES=["Subtle","Soft","Standard","Strong"];
@@ -38,7 +39,7 @@ export function themeSource(source,name) {
       ...(n.shape==="rectangle" && {borderRadius:preset.radius}),
       ...((sketch || n.sketch) && {sketch}),
     });
-    patches.push([n.id,text]);
+    patches.push([n.id,fitNodeChanges(n,text)]);
   }
   const edge={width:preset.width,headSize:preset.tip,cornerRadius:preset.radius,fontFamily:sketch?"sans":"mono",fontSize:12,stroke:"#7D8193",dash:sketch};
   return patchAppearance(source,patches,new Set(edges.map(e=>e.id)),edge);

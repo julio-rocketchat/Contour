@@ -76,6 +76,24 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(image.getpixel((30, 97)), (0, 255, 0, 255))
             self.assertEqual(image.getpixel((238, 140))[3], 0)
 
+    def test_opacity_applies_to_fill_dash_and_text_without_zero_width_hairlines(self):
+        self.items.extend([
+            dict(type='path', fill='#f008', opacity=0.5, commands=[
+                ['M', -8, 2], ['L', 12, 2], ['L', 12, 12], ['L', -8, 12], ['Z']]),
+            dict(type='path', stroke='blue', width=2, opacity=0.25, dash=[3, 3],
+                 commands=[['M', -8, 17], ['L', 50, 17]]),
+            dict(type='path', stroke='red', width=0, commands=[['M', -8, 21], ['L', 50, 21]]),
+            dict(type='text', box=box(0, 25, 64, 24), fontFamily='Helvetica', fontSize=16,
+                 color='black', opacity=0.5, lines=[dict(text='Tests', **box(0, 25, 64, 24))]),
+        ])
+        with Image.open(self.render('png')) as image:
+            self.assertEqual(image.getpixel((4, 4)), (255, 0, 0, 68))
+            self.assertEqual(image.getpixel((4, 45)), (0, 0, 255, 64))
+            self.assertEqual(image.getpixel((12, 45))[3], 0)
+            self.assertIsNone(image.crop((0, 54, 200, 61)).getbbox())
+            alpha = image.crop((0, 69, 220, 144)).getchannel('A')
+            self.assertEqual(alpha.getextrema(), (0, 128))
+
     def test_text_fallback_alignment_clipping_and_vector_pdf(self):
         self.items.append(dict(type='text', box=box(0, 2, 66, 30), fontFamily='Absent Family 12345',
                                fontSize=14, bold=True, italic=True, color='navy', textAlign='right',

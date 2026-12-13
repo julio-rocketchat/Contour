@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { settings, writeTextFile } from "herdr";
 import { joinPath } from "./paths.js";
+import { requireTextFit } from "./export-scene.js";
 
 // A transient, non-interactive viewport over the normal Studio render tree.
 // Move the entire workspace, not the camera: chrome and diagram stay registered.
@@ -34,6 +35,8 @@ export class CaptureSurface {
       try {
         if (view.error) throw new Error(view.error);
         if (!index) {
+          if (view.renderIssues.length) throw new Error(`Cannot capture an incomplete diagram. ${view.renderIssues[0]}`);
+          requireTextFit(view.nodes);
           await view.imageStore.ready(view.nodes);
           view.fit(cx);
           // A tiling window manager can move the app during the initial load.

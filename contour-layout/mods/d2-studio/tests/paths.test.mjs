@@ -1,6 +1,10 @@
 // node --experimental-webstorage --test tests/paths.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { basename, dirname, isAbsolutePath, isValidName, joinPath, normalizePath } from '../paths.js';
 import { DraftStore, diagramName } from '../drafts.js';
 import { resolveImagePath } from '../image-paths.js';
@@ -51,8 +55,31 @@ test('image paths resolve local URLs, dot components and Windows separators rela
   assert.equal(resolveImagePath('icon\\1.png', '/work/doc.d2'), '/work/icon\\1.png');
   assert.equal(resolveImagePath('file:///work/a%3Fb.svg'), '/work/a?b.svg');
   const shared = '\\\\team\\files\\work\\board.d2';
+  assert.equal(resolveImagePath('/art/雨.png', 'E:/docs/board.d2'), 'E:/art/雨.png');
+  assert.equal(resolveImagePath('\\art\\雨.png', 'file:///E:/docs/board.d2'), 'E:/art/雨.png');
+  assert.equal(resolveImagePath('\\art\\雨.png', shared), '//team/files/art/雨.png');
   assert.equal(resolveImagePath('..\\..\\img.png', shared), '//team/files/img.png');
   assert.equal(resolveImagePath('//team/files/img.png', shared), '//team/files/img.png');
+});
+
+test('Unicode file URLs round-trip percent and hash characters without decoding twice', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'São Paulo & 台北 '));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const icon = join(folder, 'π # %2F.svg');
+  writeFileSync(icon, 'original');
+  const resolved = resolveImagePath(pathToFileURL(icon).href, join(folder, '图.d2'));
+  assert.equal(readFileSync(resolved, 'utf8'), 'original');
+});
+
+test('relative assets follow POSIX symlinks before parent traversal', { skip: process.platform === 'win32' }, t => {
+  const folder = mkdtempSync(join(tmpdir(), 'assets '));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, 'art', 'nested'), { recursive: true });
+  symlinkSync(join(folder, 'art', 'nested'), join(folder, 'link'));
+  writeFileSync(join(folder, 'art', 'logo.svg'), 'linked');
+  writeFileSync(join(folder, 'logo.svg'), 'wrong');
+  const resolved = resolveImagePath('link/../logo.svg', join(folder, '图.d2'));
+  assert.equal(readFileSync(resolved, 'utf8'), 'linked');
 });
 
 test('remote or ambiguous references cannot be opened as local image files', () => {
@@ -61,8 +88,10 @@ test('remote or ambiguous references cannot be opened as local image files', () 
     'file://localhost/%2Fhost/share/a.png', 'file:///%5Chost/share/a.png', '//host/share/a.png',
     '\\\\host\\share\\a.png', '/\\host/share/a.png', '\\\\?\\C:\\a.png', 'C:relative.png',
     'file:///C:/a.png?x', 'file:///C:/a.png#x', 'file:///C:/%00a.png', 'file:///a%zz.png',
+    'file:///C:/bad%2Fname.png', 'file:///C:/bad%5Cname.png', 'icons/NUL.png', 'icons/a.png:stream',
   ]) assert.throws(() => resolveImagePath(icon, 'C:/diagram.d2'), undefined, icon);
   assert.throws(() => resolveImagePath('//team/other/a.png', '//team/files/diagram.d2'));
+  assert.throws(() => resolveImagePath('\\art\\image.png', '/work/doc.d2'));
   assert.throws(() => resolveImagePath('icon.png', 'relative.d2'));
 });
 

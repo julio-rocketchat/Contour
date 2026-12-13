@@ -38,6 +38,24 @@ test('an edge selector exports just that arrow and its label', async t => {
   assert.doesNotMatch(svg, /Cluster|Browser|Gateway|Elsewhere/);
 });
 
+test('live palette overrides apply to the exported background and labels', async t => {
+  const opts = await destination(t);
+  const colors = { ...PALETTES.dark, bg: '#162738', fg: '#fabced' };
+  await renderDiagram({ ...opts, ids: ['group.web'], colors });
+  const svg = await readFile(opts.output, 'utf8');
+  assert.ok(svg.includes(`fill="${colors.bg}"`));
+  assert.ok(svg.includes(`fill="${colors.fg}"`));
+});
+
+test('unsupported D2 never publishes a partial render, even for an otherwise valid selection', async t => {
+  const opts = await destination(t);
+  for (const extra of ['cluster: { hidden: Secret }', '(a -> b)[0].style.stroke: red', 'layers: { next: { n: Hidden } }']) {
+    const source = `a -> b\n${extra}`;
+    await assert.rejects(renderDiagram({ ...opts, source, ids: ['a'] }), /incomplete.*D2 source/i);
+  }
+  assert.deepEqual(await readdir(join(opts.path, '..')), []);
+});
+
 test('bad selectors, malformed source, unavailable assets and unknown palettes leave no output', async t => {
   const opts = await destination(t);
   await assert.rejects(renderDiagram(opts), /external.*example\.com.*local image/i);

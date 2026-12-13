@@ -35,7 +35,11 @@ def cli_launcher(mod, directory):
     script = mod / 'contour.mjs'
     if os.name == 'nt':
         path = directory / 'contour.cmd'
-        command = '@echo off\r\nnode "' + str(script).replace('%', '%%') + '" %*\r\n'
+        # cmd.exe reads batch files in the console code page. Keep the launcher
+        # ASCII without changing that code page, even under a Unicode user profile.
+        # With -e, the first argument after -- takes the script's place in argv.
+        uri = script.as_uri().replace('%', '%%')
+        command = f'@echo off\r\nsetlocal DisableDelayedExpansion\r\nnode --input-type=module -e "import \'{uri}\'" -- contour %*\r\n'
     else:
         path = directory / 'contour'
         command = '#!/bin/sh\nexec node ' + shlex.quote(str(script)) + ' "$@"\n'

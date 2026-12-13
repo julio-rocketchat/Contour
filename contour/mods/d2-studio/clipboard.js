@@ -2,6 +2,7 @@ import { parent, child, selectedTree } from "./hierarchy.js";
 import { parseDocument, addNode, addArrow, nextId } from "./model.js";
 import { edgeHandles, edgeRoute, edgeLabelBox } from "./geometry.js";
 import { resolveImagePath } from "./image-paths.js";
+import { fitNewNode, fitTextNode } from "./text.js";
 
 const FORMAT = "d2-studio/clipboard";
 const VERSION = 1;
@@ -191,13 +192,10 @@ export function pasteSelection(source, text, at) {
   if (object(value) && value.format === FORMAT) snapshot = validate(value);
   else {
     // External text is data, never D2 source or executable clipboard instructions.
-    const lines = text.split(/\r\n|\r|\n/);
-    let longest = 0;
-    for (const line of lines) longest = Math.max(longest, line.length);
-    const width = Math.max(80, Math.min(640, longest * 8 + 16));
-    const height = Math.max(40, lines.length * 20 + 16);
-    snapshot = { format: FORMAT, version: VERSION, bounds: { x: 0, y: 0, width, height },
-      nodes: [{ id: "node1", label: text, shape: "text", x: 0, y: 0, width, height, wrap: true }], edges: [] };
+    const node = { id: "node1", label: text, shape: "text", x: 0, y: 0, wrap: true, height: 40 };
+    node.width = Math.max(80, Math.min(640, fitTextNode({ ...node, wrap: false }).width));
+    const { width, height } = fitNewNode(node);
+    snapshot = { format: FORMAT, version: VERSION, bounds: { x: 0, y: 0, width, height }, nodes: [node], edges: [] };
   }
   const bounds = snapshot.bounds;
   return insert(source, snapshot, at.x - (bounds.x + bounds.width / 2), at.y - (bounds.y + bounds.height / 2));

@@ -47,3 +47,13 @@ test('D2 validity differs from a visual error and the diagnostic identifies both
   writeFileSync(file,'a: {');
   assert.match(cli(['validate',file],1).error,/:1:4:/);
 });
+
+test('valid D2 with omitted content fails visual validation without touching the source', t => {
+  const {file, cli} = board(t);
+  const source = 'client: Browser\nservice: { worker: Worker }\n';
+  writeFileSync(file, source);
+  assert.equal(cli(['validate', file]).valid, true);
+  const report = cli(['validate', file, '--visual'], 2);
+  assert.ok(report.issues.some(issue => issue.kind === 'incomplete-render' && /service/.test(issue.message)));
+  assert.equal(readFileSync(file, 'utf8'), source);
+});

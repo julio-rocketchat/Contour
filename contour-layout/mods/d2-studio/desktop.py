@@ -23,15 +23,23 @@ def rename_new(source, target):
 
 
 def run_d2(source, directory, seconds, create, *args):
-    executable = shutil.which('d2')
+    # A Windows .cmd shim would pass the document's filenames through cmd.exe.
+    executable = shutil.which('d2.exe' if os.name == 'nt' else 'd2')
+    if not executable and sys.platform == 'darwin':
+        # Finder-launched apps often lack the Homebrew directories in PATH.
+        executable = shutil.which('d2', path='/opt/homebrew/bin:/usr/local/bin')
     if not executable:
         raise ValueError('Install the D2 CLI and restart Herdr with d2 on PATH.')
     if create == 'draft':
         Path(directory).mkdir(parents=True, exist_ok=True)
     # Preserve the document directory for relative D2 imports, not for tool lookup.
     with open(source, 'rb') as stream:
-        return subprocess.run([os.path.abspath(executable), *args], cwd=directory,
-                              stdin=stream, timeout=float(seconds)).returncode
+        try:
+            return subprocess.run([os.path.abspath(executable), *args], cwd=directory,
+                                  stdin=stream, timeout=float(seconds),
+                                  creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0).returncode
+        except subprocess.TimeoutExpired as error:
+            raise TimeoutError(f'D2 timed out after {seconds} seconds.') from error
 
 
 if __name__ == '__main__':

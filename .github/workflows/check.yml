@@ -9,7 +9,9 @@ jobs:
       matrix:
         os: [macos-15, ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -26,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xclip mesa-vulkan-drivers fonts-liberation fonts-dejavu-core libxkbcommon-x11-0 libxcb-xkb1 libxcb-cursor0 libegl1 libgl1 libfontconfig1
+          sudo apt-get install -y xvfb xauth xclip mesa-vulkan-drivers fonts-liberation fonts-dejavu-core libxkbcommon-x11-0 libxcb-xkb1 libxcb-cursor0 libegl1 libgl1 libfontconfig1
       - name: Install screenshot decoder on macOS
         if: runner.os == 'macOS'
         run: 'python -m pip install --only-binary=:all: Pillow==13.0.0'
