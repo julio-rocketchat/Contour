@@ -33,6 +33,8 @@ function entries(view) {
   add("Copy portable D2",cx=>view.copySource(true,cx));
   add("Appearance and snapping",cx=>view.toggleMenu("appearance",cx));
   add("Ask a Herdr agent…",cx=>view.handoff.open(view,cx));
+  add(view.live.id ? "Stop sharing with local agents" : "Share this canvas with local agents",cx=>view.live.toggle(cx),"","Command","live inspect proposals");
+  add("Check layout",cx=>view.review.check(cx),"","Command","review overlap labels crossing routes spacing");
   add("Insert component",cx=>view.toggleMenu("library",cx));
   add("Import image",cx=>cx.spawn(async cx=>view.chooseImage(cx)),"I");
   add("Icon library",cx=>view.openIconLibrary(cx),"⇧I");

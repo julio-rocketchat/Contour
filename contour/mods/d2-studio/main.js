@@ -18,7 +18,11 @@ import { parseDocument, patchNode, patchNodes, patchEdge, addNode, addArrow, del
 import { regroup, expandContainers } from "./model.js";
 import { tidy } from "./layout.js";
 import { SceneIds, snapshot } from "./scene.js";
-import { screenPoint, worldPoint, fitCamera, zoomCamera, hitNode, edgeRoute, edgeHandles, edgeLabelBox, bendEdge, renderShape, renderEdge, renderDraft } from "./geometry.js";
+import { screenPoint, worldPoint, fitCamera, zoomCamera, hitNode, edgeRoute, edgeHandles, edgeLabelBox, bendEdge } from "./geometry.js";
+import { renderShape, renderEdge, renderDraft } from "./painting.js";
+import { CaptureSurface } from "./capture.js";
+import { LiveSession } from "./live.js";
+import { Review } from "./review.js";
 import { previewResize as scaleSelection, resizeSource } from "./resize.js";
 import { beginSelection, canvasCursor, selectionFrame, targetAt } from "./gestures.js";
 import { findMatches, adjacentShape } from "./manipulation.js";
@@ -184,6 +188,9 @@ export default class Contour extends View {
       field.on("submit", (_event, cx) => this.applyField(key, cx));
       this.fields[key] = field;
     }
+    this.live = new LiveSession(this);
+    this.review = new Review(this);
+    this.capture = this.transient && props()?.capture ? new CaptureSurface(this, props().capture) : null;
     if (checking()) {
       this.source = EXAMPLE;
       this.diskSource = EXAMPLE;
@@ -211,6 +218,12 @@ export default class Contour extends View {
     cx.spawn(async cx => {
       for (;;) {
         const command = await nextCommand();
+        if (this.capture) { this.capture.command(command, cx); continue; }
+        if (this.review.pending) {
+          if (command === "review-accept") this.review.accept(cx);
+          if (command === "cancel" || command === "review-discard") this.review.close(cx);
+          continue;
+        }
         if (this.title.busy) continue;
         if (this.title.active) {
           if (command==="cancel") this.title.cancel(cx);
@@ -275,6 +288,8 @@ export default class Contour extends View {
         else if (["studio", "shapes"].includes(command)) this.toggleMenu(command,cx);
         else if (command === "library") this.toggleMenu("library",cx);
         else if (command === "agents") this.handoff.open(this,cx);
+        else if (command === "live") this.live.toggle(cx);
+        else if (command === "check-layout") this.review.check(cx);
         else if (command === "template") insertTemplate(this,0,cx);
         else if (["group","ungroup","boundary"].includes(command)) this.group(command,cx);
         else if (command === "expand-containers") this.expandContainers(cx);
@@ -351,6 +366,8 @@ export default class Contour extends View {
   }
 
   resetDocument(source, cx) {
+    if (this.live.id || this.live.starting) this.live.disconnect(cx);
+    this.review.pending = null;
     this.title.active=false;
     this.flight?.cancel();this.toast=null;
     this.split=false;
@@ -494,6 +511,7 @@ export default class Contour extends View {
     editor.on("change", (_event, cx) => {
       if (this.editorUpdating) return;
       this.source = this.editor.value();
+      this.live.revision++;
       this.scheduleDiagnostics(cx);
       this.keepDraft();
       this.status = "Source edited";
@@ -521,6 +539,7 @@ export default class Contour extends View {
   }
 
   replaceSource(source) {
+    this.live.revision++;
     this.source = source;
     this.editorUpdating = true;
     this.editor.set_value(source);
@@ -986,6 +1005,7 @@ export default class Contour extends View {
   }
 
   async close(cx) {
+    const cleanup = this.live.stop();
     this.title.active=false;this.title.input.release();
     for (const timer of [this.flight,this.themeTimer,this.toastTimer,this.menuTimer,this.galleryTimer]) timer?.cancel();
     this.diagnosticTimer?.cancel();
@@ -1007,7 +1027,7 @@ export default class Contour extends View {
     for (const field of Object.values(this.fields)) field.release();
     for (const field of Object.values(this.textFields)) field.release();
     this.focus?.release();
-    await localStorage.flush();
+    await Promise.all([localStorage.flush(), cleanup]);
   }
 
   setTool(tool, cx) {
@@ -1912,6 +1932,12 @@ export default class Contour extends View {
   }
 
   keyDown(event, cx) {
+    if (this.capture) return;
+    if (this.review.pending) {
+      cx.stop_propagation();
+      if (event.key === "escape") this.review.close(cx);
+      return;
+    }
     const key = event.keystroke;
     if (this.title.busy) {cx.stop_propagation();return;}
     if (this.title.active) {
@@ -2114,6 +2140,7 @@ export default class Contour extends View {
   }
 
   pointerMove(event, cx) {
+    if (this.capture || this.review.pending) return;
     if (this.panelResize) {
       const {x,width}=this.panelResize;
       this.inspectorWidth=Math.max(256,Math.min(460,Math.round(width+(x-event.position.x)/(settings().zoom || 1))));
@@ -2529,6 +2556,10 @@ export default class Contour extends View {
       .track_focus(this.focus)
       .on_key_down((event, cx) => this.keyDown(event, cx))
       .on_key_up((event, cx) => { if (event.key === "space") { this.spaceHeld = false; cx.notify(); } });
+    if (this.review.pending) return root.child(this.review.render(colors));
+    if (this.live.id) root.child(h_flex().flex_none().items_center().px(10).gap(6).bg(colors.selection)
+      .child(div().flex_1().min_w(0).truncate().text_size(12).child("Live · " + this.live.id))
+      .child(button("live-stop","Stop sharing",cx=>this.live.toggle(cx),colors,{selected:true})));
     if (this.activeMenu==="home") return root.child(workspace(this,colors));
     if (!this.presentation && !this.focusMode) root.child(workspaceHeader(this,colors,!!props()?.overlay));
     if (this.presentation) return root.child(this.canvas(colors));
@@ -2566,6 +2597,6 @@ export default class Contour extends View {
     if (icons) root.child(icons);
     if (this.commands.active) root.child(this.commands.render(colors));
     if (this.title.busy) root.child(div().absolute().inset_0().cursor_default().on_mouse_down("left",(_,cx)=>cx.stop_propagation()).on_mouse_down("right",(_,cx)=>cx.stop_propagation()));
-    return root;
+    return this.capture ? this.capture.render(root, cx) : root;
   }
 }

@@ -22,10 +22,16 @@ const TEXT_ATTRIBUTES = { fontFamily: "style.font", fontSize: "style.font-size",
 const TEXT_ALIASES = Object.fromEntries(Object.entries(TEXT_ATTRIBUTES).map(([field, path]) => [path, field]));
 const COLOR_NAMES = new Set(("aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato transparent turquoise violet wheat white whitesmoke yellow yellowgreen").split(" "));
 
+export function validateColor(value, field) {
+  if (typeof value !== "string" || !/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(value) && !COLOR_NAMES.has(value.toLowerCase())) {
+    throw new Error(`${field} must be a supported CSS color name or a 3- or 6-digit hex color.`);
+  }
+}
+
 function validateText(field, value) {
   if (field === "fontFamily" && !["sans", "mono"].includes(value)) throw new Error("fontFamily must be sans or mono.");
   if (field === "fontSize" && (!Number.isInteger(value) || value < 8 || value > 100)) throw new Error("fontSize must be an integer from 8 to 100.");
-  if (field === "fontColor" && (typeof value !== "string" || !/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(value) && !COLOR_NAMES.has(value.toLowerCase()))) throw new Error("fontColor must be a supported CSS color name or a 3- or 6-digit hex color.");
+  if (field === "fontColor") validateColor(value, field);
   if (["bold", "italic", "wrap", "sketch"].includes(field) && typeof value !== "boolean") throw new Error(field+" must be a boolean.");
   if (field === "textAlign" && !["left", "center", "right"].includes(value)) throw new Error("textAlign must be left, center, or right.");
   if (field === "verticalAlign" && !["top", "middle", "bottom"].includes(value)) throw new Error("verticalAlign must be top, middle, or bottom.");
@@ -610,11 +616,36 @@ function editable(source) {
   return model;
 }
 
+export function assertEditable(source, reindexEdges = false) {
+  const model = editable(source);
+  if (reindexEdges && model.unsupported.some(statement => statement.key.some(token => token.kind === "arrow"))) {
+    throw new Error("Cannot safely renumber arrows while unsupported edge selectors or endpoints may reference them.");
+  }
+}
+
+// Keep a quoted literal dot distinct from a container path. A double
+// hyphen is a D2 operator even between two otherwise simple identifiers.
+export function nodeKey(id) {
+  return id.split(SEP).map(part => SIMPLE_ID.test(part) && !part.includes("--") ? part : JSON.stringify(part)).join(".");
+}
+
+export function parseNodeKey(key) {
+  if (typeof key !== "string" || !key || /[\x00-\x1f]|\$\{/.test(key)) throw new Error("Expected a nonempty D2 node ID.");
+  const { tokens, fatal } = lex(key);
+  const ref = reference(tokens);
+  if (fatal || !ref || idText(ref.id) !== key) {
+    throw new Error(`Invalid or reserved node ID ${key}. Use a dotted D2 key, quoting complex names.`);
+  }
+  return ref.id;
+}
+
 function idText(id) {
-  if (typeof id === "string" && id.includes(SEP)) return id.split(SEP).map(idText).join(".");
-  if (typeof id !== "string" || !id || /[\x00-\x1f]/.test(id)) throw new Error("Node IDs must be nonempty strings without control characters.");
-  if (RESERVED.has(id)) throw new Error(`Node ID ${id} is a reserved D2 declaration; choose another ID.`);
-  return SIMPLE_ID.test(id) ? id : JSON.stringify(id);
+  if (typeof id !== "string") throw new Error("Node IDs must be strings.");
+  for (const part of id.split(SEP)) {
+    if (!part || /[\x00-\x1f]/.test(part)) throw new Error("Node IDs must be nonempty strings without control characters.");
+    if (RESERVED.has(part)) throw new Error(`Node ID ${part} is a reserved D2 declaration; choose another ID.`);
+  }
+  return nodeKey(id);
 }
 
 function changesToAttributes(changes) {

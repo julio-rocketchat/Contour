@@ -22,7 +22,8 @@ from image_assets import (
 )
 
 
-CACHE = Path(__file__).absolute().parents[2] / 'data' / 'd2-studio-images'
+APP_HOME = Path(os.environ.get('HERDR_APP_HOME') or Path(__file__).absolute().parents[2])
+CACHE = APP_HOME / 'data' / 'd2-studio-images'
 PDF_DPI = 288
 SANS = ['Helvetica', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Noto Sans']
 MONO = ['Geist Mono', 'Consolas', 'Liberation Mono', 'DejaVu Sans Mono', 'Noto Sans Mono', 'Courier New']

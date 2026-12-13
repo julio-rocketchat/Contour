@@ -53,6 +53,62 @@ def capture(name, color):
     raise RuntimeError(f'{name} did not render: {status.get("layout")}, {status.get("overlays")}')
 
 
+def check_live():
+    def live(*args, fail=False):
+        result = subprocess.run(['node', home / 'mods/d2-studio/contour.mjs', 'live', *args],
+                                capture_output=True, timeout=50)
+        if fail:
+            assert result.returncode == 1, result.stdout
+            return json.loads(result.stderr)['error']
+        assert not result.returncode, result.stderr
+        return json.loads(result.stdout)
+
+    def wait_for(condition):
+        deadline = time.monotonic() + 10
+        while not condition():
+            if time.monotonic() > deadline:
+                raise RuntimeError(f'Live state did not settle: {app("status").stdout}')
+            time.sleep(.1)
+
+    original = fixture.read_bytes()
+    app('do', 'd2-studio.live')
+    wait_for(lambda: list(home.glob('contour-live-*')))
+    state = live('inspect', '--source')
+    assert state['viewport']['zoom'] > 0 and state['source'] == original.decode()
+    live('select', '--id', 'compile', '--fit')
+    selected = live('inspect', '--selection')
+    assert selected['selection'] == ['compile'] and selected['nodes'][0]['label'] == 'Build'
+    preview = profile / 'selection.png'
+    live('render', '--selection', '-o', preview)
+    with Image.open(preview) as tile:
+        assert tile.width > tile.height and tile.convert('RGB').getcolors(100000)
+        assert tile.convert('RGB').getpixel((tile.width // 4, tile.height // 3)) == (37, 39, 72)
+    ops = json.dumps([{'op': 'add', 'id': 'cache', 'near': 'compile', 'label': 'Cache'},
+                      {'op': 'connect', 'from': 'compile', 'to': 'cache', 'label': 'Store'}])
+    proposal = ['propose', '--ops', ops, '--revision', state['revision'], '--title', 'Cache build artifacts']
+    assert live(*proposal)['pending']
+    assert live('inspect', '--source')['source'] == state['source'] and fixture.read_bytes() == original
+    app('shot', output / 'review.png')
+    app('do', 'd2-studio.review-discard')
+    assert live('inspect', '--source')['source'] == state['source']
+    assert live(*proposal)['pending']
+    app('do', 'd2-studio.review-accept')
+    wait_for(lambda: not live('inspect')['pending'])
+    changed = live('inspect')
+    assert changed['counts'] == {key: n + 1 for key, n in state['counts'].items()}
+    assert 'changed' in live(*proposal, fail=True)
+    app('do', 'd2-studio.undo')
+    restored = live('inspect', '--source')
+    assert restored['source'] == state['source'] and restored['selection'] == ['compile']
+    wait_for(lambda: fixture.read_bytes() == original)
+    app('do', 'd2-studio.live')
+    wait_for(lambda: not list(home.glob('contour-live-*')))
+    app('do', 'd2-studio.fit')
+    print('Live selection, discard, apply, stale revision, one-step undo and disconnect passed.', flush=True)
+
+
+version = app('--version').stdout.decode('utf-8').strip().split()[-1]
+(home / 'update-notes.json').write_text(json.dumps({'last_run': version, 'presented': []}), encoding='utf-8')
 process = subprocess.Popen(['herdr-app'], env=env, cwd=profile)
 try:
     until = time.monotonic() + 25
@@ -61,6 +117,7 @@ try:
             raise RuntimeError('No Herdr window in this desktop session.')
         time.sleep(.25)
     capture('canvas', (37, 39, 72))
+    check_live()
     app('do', 'd2-studio.light')
     capture('paper', (247, 247, 245))
     app('do', 'd2-studio.dark')
@@ -105,3 +162,13 @@ finally:
             process.terminate()
             process.wait(timeout=5)
     subprocess.run(['herdr-core', 'server', 'stop'], env=env, cwd=profile, timeout=10)
+
+# The screenshot command must be able to start and clean up its own desktop.
+cover = profile / 'cover.png'
+subprocess.run(['node', home / 'mods/d2-studio/contour.mjs', 'capture', fixture,
+                '--theme', 'midnight', '--scale', '2', '-o', cover], check=True, timeout=120)
+with Image.open(cover) as shot:
+    assert shot.size == (2592, 1416)
+    colors = shot.convert('RGB').getcolors(100000) or []
+    assert any(color == (37, 39, 72) and count > 400 for count, color in colors)
+shutil.copyfile(cover, output / 'cover.png')

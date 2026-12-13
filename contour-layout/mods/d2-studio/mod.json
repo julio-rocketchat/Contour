@@ -9,6 +9,8 @@
     {"title":"Contour: workspace home","command":"d2-studio.home","group":"Diagramming","words":"templates gallery recent favorites"},
     {"title":"Contour: rename canvas","command":"d2-studio.rename","group":"Diagramming","words":"title file name draft"},
     {"title":"Contour: commands","command":"d2-studio.commands","group":"Diagramming","words":"search objects files shapes icons"},
+    {"title":"Contour: toggle live sharing with local agents","command":"d2-studio.live","group":"Diagramming","words":"collaboration inspect proposals"},
+    {"title":"Contour: check layout","command":"d2-studio.check-layout","group":"Diagramming","words":"overlap crossings labels routing"},
     {"title":"Contour: focus mode","command":"d2-studio.focus-mode","group":"Diagramming"},
     {"title":"Contour: keyboard shortcuts","command":"d2-studio.shortcuts","group":"Diagramming"},
     {"title":"Contour: reveal selection in D2","command":"d2-studio.reveal-source","group":"Diagramming"},

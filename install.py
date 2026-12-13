@@ -4,6 +4,7 @@ import filecmp
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,24 @@ def identical(source, target):
     ) and all(identical(source / name, target / name) for name in entries.common_dirs)
 
 
-def install(layout):
+def cli_launcher(mod, directory):
+    if not shutil.which('node') or int(subprocess.check_output(
+            ['node', '-p', 'process.versions.node.split(".")[0]'], text=True).strip()) < 24:
+        raise ValueError('The optional contour CLI requires Node.js 24 or newer on PATH.')
+    script = mod / 'contour.mjs'
+    if os.name == 'nt':
+        path = directory / 'contour.cmd'
+        command = '@echo off\r\nnode "' + str(script).replace('%', '%%') + '" %*\r\n'
+    else:
+        path = directory / 'contour'
+        command = '#!/bin/sh\nexec node ' + shlex.quote(str(script)) + ' "$@"\n'
+    content = command.encode('utf-8')
+    if os.path.lexists(path) and (path.is_symlink() or not path.is_file() or path.read_bytes() != content):
+        raise ValueError(f'Another launcher already exists: {path}. Choose a different --bin-dir.')
+    return path, content
+
+
+def install(layout, cli=False, bin_dir=None):
     home = app_home()
     package = ROOT / ('contour-layout' if layout else 'contour')
     source = package / 'mods/d2-studio'
@@ -43,6 +61,8 @@ def install(layout):
         if os.path.lexists(home / path):
             raise ValueError(f'Already exists: {home / path}. No files replaced.')
     dest.parent.mkdir(parents=True, exist_ok=True)
+    if cli:
+        launcher, content = cli_launcher(dest, bin_dir.resolve() if bin_dir else Path.home() / '.local/bin')
     with tempfile.TemporaryDirectory(dir=home, prefix='.contour-') as stage:
         # Herdr generates editor declarations on check. Never touch the checkout.
         copy = Path(stage) / dest.name
@@ -58,6 +78,13 @@ def install(layout):
             staged = Path(stage) / path.name
             shutil.copyfile(package / path, staged)
             rename_new(staged, home / path)
+    if cli:
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        if not launcher.exists():
+            with launcher.open('xb') as stream:
+                stream.write(content)
+        launcher.chmod(0o755)
+        print(f'CLI: {launcher}. Add {launcher.parent} to PATH and run contour --help.')
     if layout:
         print('Switch when ready: herdr-app do layout.switch --name herdr-contour')
     print('In the Herdr command palette, choose Open Contour as a tab.')
@@ -66,7 +93,12 @@ def install(layout):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--layout', action='store_true', help='also install the terminal layout')
+    parser.add_argument('--cli', action='store_true', help='install the optional contour command for Node.js 24+')
+    parser.add_argument('--bin-dir', type=Path, help='launcher directory for --cli (default: ~/.local/bin)')
     try:
-        install(parser.parse_args().layout)
+        args = parser.parse_args()
+        if args.bin_dir and not args.cli:
+            parser.error('--bin-dir requires --cli')
+        install(args.layout, args.cli, args.bin_dir)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(f'Contour: {error}')

@@ -15,9 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def check(home):
     env = dict(os.environ, HERDR_APP_HOME=str(home), HERDR_TELEMETRY='0', HERDR_APP_NO_UPDATE='1')
     mod = home / 'mods/d2-studio'
-    install = [sys.executable, ROOT / 'install.py']
+    install = [sys.executable, ROOT / 'install.py', '--cli', '--bin-dir', home / 'bin']
     subprocess.run(install, env=env, check=True)
     subprocess.run([*install, '--layout'], env=env, check=True)
+    launcher = home / 'bin' / ('contour.cmd' if os.name == 'nt' else 'contour')
+    assert launcher.exists()
+    report = subprocess.check_output([launcher, 'inspect', ROOT / 'examples/canvas/delivery.d2', '--id', 'compile'], env=env)
+    assert json.loads(report)['nodes'][0]['label'] == 'Build'
     layout = home / 'layouts/herdr-contour.json'
     assert layout.read_bytes() == (ROOT / 'contour-layout/layouts/herdr-contour.json').read_bytes()
     layout.write_bytes(b'local edits')

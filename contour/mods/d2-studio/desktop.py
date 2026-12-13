@@ -5,6 +5,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import re
+import secrets
 
 
 def rename_new(source, target):
@@ -35,7 +37,18 @@ def run_d2(source, directory, seconds, create, *args):
 if __name__ == '__main__':
     try:
         action, *args = sys.argv[1:]
-        if action == 'remove':
+        if action == 'live-start':
+            token = secrets.token_hex(8)
+            (Path(args[0]) / ('contour-live-' + token)).mkdir(mode=0o700)
+            print(token)
+        elif action == 'live-stop':
+            home, token = args
+            if not re.fullmatch('[a-f0-9]{16}', token):
+                raise ValueError('Invalid session.')
+            folder = Path(home) / ('contour-live-' + token)
+            if folder.exists():
+                shutil.rmtree(folder)
+        elif action == 'remove':
             Path(args[0]).unlink(missing_ok=True)
         elif action == 'rename':
             rename_new(*args)
