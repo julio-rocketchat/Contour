@@ -10,7 +10,7 @@ Move a service, drag an arrow label or change a line of source. Contour is a nat
 
 <h3 align="center">Rocket.Chat — Obsidian</h3>
 
-![Example Rocket.Chat deployment: Cloudflare proxies HTTPS and secure WebSockets (WSS) between web, desktop and Android clients and the Rocket.Chat server.](assets/rocket-chat-obsidian.png)
+![Example Rocket.Chat deployment: Cloudflare proxies HTTPS and secure WebSockets (WSS) between web, desktop and Android clients and the Rocket.Chat server.](assets/rocket-chat-obsidian-https-wss.png)
 
 <h3 align="center">GitOps — Paper</h3>
 
@@ -26,11 +26,13 @@ Install [Herdr Desktop](https://herdr.dev/download/) and [D2](https://d2lang.com
 
 | Desktop | Requirements |
 | --- | --- |
-| macOS, Apple silicon | Apple Command Line Tools (`xcode-select --install`); `brew install d2` if needed. No extra Python packages. |
-| Linux, x64 or arm64 | Python 3.12 with `venv`, Liberation Sans, and `wl-clipboard` on Wayland or `xclip` on X11 for image paste. Use glibc with Vulkan, EGL, OpenGL and Fontconfig (`libegl1 libgl1 libfontconfig1` on Ubuntu). |
-| Windows, x64 | Native Herdr, Python 3.12 x64 and D2 for Windows. Run the installer in PowerShell, not inside WSL. |
+| macOS, Apple silicon | Apple Command Line Tools (`xcode-select --install`) for `swift` and `python3`. No extra Python packages. |
+| Linux, x64 or arm64 | Python 3.12 with `venv` and pip, glibc 2.28 or newer, Vulkan, EGL, OpenGL, Fontconfig and Liberation Sans. For image paste, install `wl-clipboard` on Wayland or `xclip` on X11. |
+| Windows, x64 | Native Windows builds of Herdr, D2 and Python 3.12 x64 with pip. Run the installer in PowerShell, not inside WSL. |
 
-On Linux and Windows, setup downloads [pinned wheels](contour/mods/d2-studio/requirements.txt) into `contour-runtime` under Herdr’s home. It does not change your system Python. When copying the gallery folder yourself, run `mods/d2-studio/setup_runtime.py` once with Python 3.12.
+On Linux and Windows, setup downloads [hash-pinned packages](contour/mods/d2-studio/requirements.txt) into a private `contour-runtime` folder in Herdr’s home. It does not change your system Python. On Ubuntu, the graphics libraries include `libegl1`, `libgl1` and `libfontconfig1`.
+
+Herdr’s home defaults to `~/.config/herdr-app` (`$HOME\.config\herdr-app` in PowerShell). If you set `HERDR_APP_HOME` or `XDG_CONFIG_HOME`, use the same environment for Herdr and the installer, and adjust the guide path in the prompts below.
 
 **Keep your layout.** Give your agent in Herdr this line:
 
@@ -56,15 +58,20 @@ Review the code before running it. The installer checks dependencies and runs He
 ```sh
 git clone https://github.com/julio-rocketchat/Contour.git
 cd Contour
-# macOS or Linux
-bash install.sh
-# Windows (PowerShell)
-py -3.12 install.py
 ```
 
-Append `--layout` to the install command to add the terminal layout.
+Run **one** command from the table. The layout includes the mod.
 
-For the layout run `herdr-app do layout.switch --name herdr-contour`. Use the layout picker to switch back. To update, save your work, close Contour, switch away from the layout and back up your installed mod and layout files outside Herdr’s home before installing a newer checkout. To remove, move `mods/d2-studio/` and, if installed, `layouts/herdr-contour.json` and `layouts/herdr-contour.png` out of Herdr’s home. Keep your data directory, drawings and associated assets.
+| Desktop | Mod only | Mod and terminal layout |
+| --- | --- | --- |
+| macOS or Linux | `bash install.sh` | `bash install.sh --layout` |
+| Windows (PowerShell) | `py -3.12 install.py` | `py -3.12 install.py --layout` |
+
+If you copied the mod instead of running the installer, run `python3.12 mods/d2-studio/setup_runtime.py` on Linux or `py -3.12 mods/d2-studio/setup_runtime.py` on Windows from Herdr’s home. Repeat after copying an update. macOS skips this step.
+
+**Switch layouts:** Run `herdr-app do layout.switch --name herdr-contour`. Use the layout picker to switch back.
+
+**Update or remove:** Save your work, close Contour and switch away from its layout. Move `mods/d2-studio/` and, if installed, `layouts/herdr-contour.json` and `layouts/herdr-contour.png` outside Herdr’s home as a backup. Keep `data/`, your drawings and their assets. To update, run the installer from the new checkout. To uninstall on Linux or Windows, also remove Contour’s `contour-runtime/` when no other Contour installation uses it.
 
 </details>
 
