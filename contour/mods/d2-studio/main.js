@@ -11,7 +11,8 @@ import { View, div, PathBuilder } from "gpui-kit";
 import { header as workspaceHeader, dock, footer } from "./chrome.js";
 import { h_flex, v_flex, Editor, EditorState, Input, InputState, Textarea, TextareaState } from "gpui-base";
 import { appHome, readTextFile, writeTextFile, pickFiles, pickFolder, props, settings, checking, closeOverlay, run, nextCommand, panes, spaces } from "herdr";
-import { helper, shortcut, canvasFont } from "./platform.js";
+import { helper, shortcut, canvasFont, labelStore } from "./platform.js";
+import { LabelCache, OVERVIEW_ZOOM } from "./label-cache.js";
 import { normalizePath, dirname, joinPath } from "./paths.js";
 import { parseDocument, positionEditor, patchNode, patchNodes, patchEdge, addNode, deleteItems, nextId, autoLayoutSource } from "./model.js";
 import { connect, connectionEndpoint, connectionOptions, endpointChanges, endpointNode } from "./connections.js";
@@ -380,11 +381,12 @@ export default class Contour extends View {
 
   resetDocument(source, cx) {
     if (this.live.id || this.live.starting) this.live.disconnect(cx);
+    const previousLabels = this.labelCache;
+    if (previousLabels) cx.spawn(() => previousLabels.close());
+    this.labelCache = this.capture ? null : new LabelCache(labelStore(this.home));
     this.review.pending = null;
     this.title.active=false;
     this.flight?.cancel();
-    this.zoomTimer?.cancel();
-    this.zoomTimer = null;
     this.split=false;
     this.presentation=null;
     this.mode="diagram";
@@ -1045,8 +1047,9 @@ export default class Contour extends View {
 
   async close(cx) {
     const cleanup = this.live.stop();
+    const labels = this.labelCache?.close();
     this.title.active=false;this.title.input.release();
-    for (const timer of [this.flight,this.zoomTimer,this.themeTimer,this.toastTimer,this.menuTimer,this.galleryTimer]) timer?.cancel();
+    for (const timer of [this.flight,this.themeTimer,this.toastTimer,this.menuTimer,this.galleryTimer]) timer?.cancel();
     this.diagnosticTimer?.cancel();
     this.split=false;
     await this.preview.clear();
@@ -1065,7 +1068,7 @@ export default class Contour extends View {
     for (const field of Object.values(this.fields)) field.release();
     for (const field of Object.values(this.textFields)) field.release();
     this.focus?.release();
-    await Promise.all([localStorage.flush(), cleanup]);
+    await Promise.all([localStorage.flush(), cleanup, labels]);
   }
 
   setTool(tool, cx) {
@@ -1192,13 +1195,6 @@ export default class Contour extends View {
   zoom(factor, cx, point = { x: this.size.width / 2, y: this.size.height / 2 }) {
     this.flight?.cancel();
     this.camera = zoomCamera(this.camera, point, factor);
-    // Keep the camera continuous. Only native glyph sizes are bucketed
-    // during motion; the trailing frame always uses exact sizes.
-    this.zoomTimer?.cancel();
-    this.zoomTimer = cx.timer.after(90, cx => {
-      this.zoomTimer = null;
-      cx.notify();
-    });
     this.fitPending = false;
     cx.notify();
   }
@@ -2348,7 +2344,7 @@ export default class Contour extends View {
     cx.notify();
   }
 
-  canvas(colors) {
+  canvas(colors, cx) {
     const canvas = div().id("d2-canvas").relative().flex_1().min_h(0).overflow_hidden().bg(colors.bg)
       .on_size_change((size, cx) => {
         const zoom = settings().zoom || 1;
@@ -2387,7 +2383,9 @@ export default class Contour extends View {
     // would be discarded as soon as Herdr reports the real pane dimensions.
     if (this.canvasMeasured && this.background!=="plain" && !this.presentation) elements.push(this.renderGrid(colors));
     const visible = viewport(this);
-    for (const node of visible.nodes) if (node.container) elements.push(...renderShape(node,this.camera,colors,window,this.size));
+    const labels = this.canvasMeasured && this.camera.zoom < OVERVIEW_ZOOM ? this.labelCache : null;
+    labels?.begin(this.camera.zoom, !this.tweenColors && !this.drag && !this.colorPicker.active);
+    for (const node of visible.nodes) if (node.container) elements.push(...renderShape(node,this.camera,colors,window,this.size,labels));
     const reconnect = this.drag?.kind === "reconnect" ? (this.drag.moved ? this.drag : null) :
       this.reconnect?.end !== "waypoint" ? this.reconnect : null;
     const pending = this.connectFrom || reconnect ? this.endpointAt(this.pointer, this.pointerModifiers) : null;
@@ -2401,9 +2399,10 @@ export default class Contour extends View {
         preview = { ...edge, [`${reconnect.end}Port`]: pending.port ?? null, lane: 0 };
       }
       preview.selected = (this.edgeSelection.has(edge.id) || this.hover?.edge === edge) && this.colorPicker.active?.field !== "stroke";
-      if (source && target) elements.push(...renderEdge(preview, source, target, this.camera, colors, window, this.allNodes, this.paintedEdges, this.size));
+      if (source && target) elements.push(...renderEdge(preview, source, target, this.camera, colors, window, this.allNodes, this.paintedEdges, this.size, labels));
     }
-    for (const node of visible.nodes) if (!node.container) elements.push(...renderShape(node,this.camera,colors,window,this.size));
+    for (const node of visible.nodes) if (!node.container) elements.push(...renderShape(node,this.camera,colors,window,this.size,labels));
+    labels?.finish(cx);
     if (this.presentation) return canvas.children(elements).child(presentationBar(this,colors));
     if (this.connectFrom) {
       const source = endpointNode(this.connectFrom, this.nodeById, "source");
@@ -2604,7 +2603,7 @@ export default class Contour extends View {
   }
 
   render(cx) {
-    const colors={...this.colors,reducedMotion:this.reducedMotion,zooming:!!this.zoomTimer};
+    const colors={...this.colors,reducedMotion:this.reducedMotion};
     const root = v_flex().id("d2-studio").relative().size_full().min_h(0).overflow_hidden().rounded(UI.radius).bg(colors.bg).text_color(colors.fg).font_family(UI.font).text_size(UI.body)
       .when(Number(props()?.maxWidth)>=280,r=>r.max_w(Number(props().maxWidth)))
       .on_size_change((s,cx)=>{
@@ -2629,7 +2628,7 @@ export default class Contour extends View {
     }
     if (this.activeMenu==="home") return root.child(workspace(this,colors));
     if (!this.presentation && !this.focusMode) root.child(workspaceHeader(this,colors,!!props()?.overlay));
-    if (this.presentation) return root.child(this.canvas(colors));
+    if (this.presentation) return root.child(this.canvas(colors, cx));
     if (this.conflict) root.child(h_flex().flex_none().items_center().px(12).py(8).gap(8).bg(colors.panel)
       .child(div().flex_1().min_w(0).text_color(colors.error).child("File changed or was removed outside Contour. Autosave paused. Your draft is kept locally."))
       .child(button("conflict-copy", "Save a Copy…", cx => this.requestCopy(cx), colors, { primary: true }))
@@ -2655,7 +2654,7 @@ export default class Contour extends View {
       }
       else root.child(source);
     }
-    else root.child(this.canvas(colors));
+    else root.child(this.canvas(colors, cx));
     if (!this.focusMode && this.warnings.length) root.child(div().flex_none().px(16).py(8).bg(colors.panel).text_size(12).text_color(colors.muted).truncate().tooltip(this.warnings.join(" · ")).child(this.warnings.join(" · ")));
     const drafts = draftDialog(this, colors), save = this.saveDialog.render(colors);
     if (drafts) root.child(drafts);

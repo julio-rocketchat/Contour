@@ -32,6 +32,28 @@ export async function helper(name, args, timeout = 30000) {
   return result.stdout;
 }
 
+// Each document owns a private directory. Never reuse a host image path for
+// different pixels, even after an undo, a document switch or a theme change.
+export function labelStore(home) {
+  let token, closed = false;
+  const folder = () => 'contour-labels-' + token;
+  const remove = () => helper('desktop', ['labels-stop', home, token]);
+  return {
+    path: index => `${folder()}/${index}.png`,
+    async draw(lines, first, remaining) {
+      if (!token) token = (await helper('desktop', ['labels-start', home])).trim();
+      if (closed) { await remove(); return []; }
+      const directory = joinPath(home, folder());
+      await writeTextFile(joinPath(directory, 'lines.json'), JSON.stringify(lines), null);
+      return JSON.parse(await helper('labels', [directory, String(first), String(remaining)]));
+    },
+    async close() {
+      closed = true;
+      if (token) await remove();
+    },
+  };
+}
+
 export function removeFile(path) {
   return helper("desktop", ["remove", path]);
 }

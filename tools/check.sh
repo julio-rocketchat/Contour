@@ -40,7 +40,7 @@ NODE
   grep -qx existing "$tmp/b.d2"
   "$tmp/rename" "$tmp/a.d2" "$tmp/Plan α.d2"
   grep -qx diagram "$tmp/Plan α.d2"
-  for helper in image-assets clipboard-image render-export; do
+  for helper in image-assets clipboard-image render-export labels; do
     swiftc -typecheck "$mod/$helper.swift"
   done
 fi

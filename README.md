@@ -206,8 +206,12 @@ For a layout review without an agent, open Commands and choose **Check layout** 
 
 Diagrams, local drafts, preferences, recent paths and image caches stay on your machine unless you share them. Contour reads and writes files, reads pasted images, uses the clipboard and runs D2 and local Python helpers. On macOS, image handling, export and file moves use Swift. The mod does not need a hosted service. During live collaboration, your agent's settings determine what it sends to its provider. [Recipe and runtime details](contour/RECIPE.md).
 
+On dense canvases, Contour caches small labels locally for smoother zooming. These images never replace the editable text in D2 or in the export renderer. Closing the document clears its temporary `contour-labels-*` folder. If Herdr quits unexpectedly, you can remove leftover folders with that prefix from Herdr's home while the app is closed.
+
 ## License
 
 [MIT](LICENSE) for Contour code and original artwork. The 61 bundled Kubernetes and Lucide icons have [separate licenses and notices](contour/mods/d2-studio/icons/ATTRIBUTION.txt). Import other icon packs locally from folders or ZIPs when you have permission to use them. Herdr and D2 are separate projects.
+
+The overview renderer uses [Geist Mono](https://github.com/vercel/geist-font) under the [SIL Open Font License](contour/mods/d2-studio/typefaces/OFL.txt).
 
 Product marks in the design studies belong to their respective owners. They illustrate the examples, not a reusable icon library. Check rights before redistribution.

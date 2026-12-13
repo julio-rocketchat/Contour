@@ -51,15 +51,15 @@ def run_d2(source, directory, seconds, create, *args):
 if __name__ == '__main__':
     try:
         action, *args = sys.argv[1:]
-        if action == 'live-start':
+        if action in ('live-start', 'labels-start'):
             token = secrets.token_hex(8)
-            (Path(args[0]) / ('contour-live-' + token)).mkdir(mode=0o700)
+            (Path(args[0]) / ('contour-' + action.split('-')[0] + '-' + token)).mkdir(mode=0o700)
             print(token)
-        elif action == 'live-stop':
+        elif action in ('live-stop', 'labels-stop'):
             home, token = args
             if not re.fullmatch('[a-f0-9]{16}', token):
                 raise ValueError('Invalid session.')
-            folder = Path(home) / ('contour-live-' + token)
+            folder = Path(home) / ('contour-' + action.split('-')[0] + '-' + token)
             if folder.exists():
                 shutil.rmtree(folder)
         elif action == 'remove':

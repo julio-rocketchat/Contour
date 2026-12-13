@@ -2,6 +2,7 @@ import { div, image, PathBuilder } from "gpui-kit";
 import { canvasFont } from "./platform.js";
 import { primitiveBounds, routePrimitives, screenPoint, shapePrimitives } from "./geometry.js";
 import { edgeItem } from "./viewport.js";
+import { LABEL_EM, LABEL_HEIGHT, LABEL_PAD } from "./label-cache.js";
 
 // GPUI elements belong to one render pass. Paths are immutable and can be
 // reused while panning. Retain only the last scale of each live primitive.
@@ -39,7 +40,7 @@ function paintPath(primitive, b, position, zoom, window, fill) {
   return primitive.opacity == null ? path : path.opacity(primitive.opacity);
 }
 
-function paintPrimitives(primitives, camera, window, zooming, size) {
+function paintPrimitives(primitives, camera, window, size, labels) {
   const result = [], zoom = camera.zoom;
   for (const primitive of primitives) {
     const b = primitive.box ?? paths.get(primitive)?.bounds ?? primitiveBounds(primitive);
@@ -52,26 +53,41 @@ function paintPrimitives(primitives, camera, window, zooming, size) {
       continue;
     }
     if (primitive.type === "text") {
-      const exact = primitive.fontSize * zoom;
-      const fontSize = zooming && exact >= 1 ? Math.floor(exact) : exact;
+      const fontSize = primitive.fontSize * zoom;
+      const lineHeight = primitive.lineHeight / primitive.fontSize;
       const single = primitive.lines.length === 1 && primitive.height <= b.height;
       const box = single ? null : div().absolute().left(position.x).top(position.y).w(b.width * zoom).h(b.height * zoom).overflow_hidden();
       for (const line of primitive.lines) {
         if (!line.text) continue;
         const x = (line.x - b.x) * zoom, y = (line.y - b.y) * zoom;
-        let text = div().absolute().left(single ? position.x+x : x).top(single ? position.y+y : y)
+        const left = single ? position.x+x : x, top = single ? position.y+y : y;
+        const cached = labels?.lookup(primitive, line);
+        if (cached) {
+          const align = primitive.textAlign === "left" ? 0 : primitive.textAlign === "right" ? 1 : .5;
+          const scale = fontSize / LABEL_EM;
+          const sprite = image(cached.path).absolute()
+            .left(left + (line.width * zoom - cached.advance * scale) * align - LABEL_PAD * scale)
+            .top(top + (line.height * zoom - LABEL_HEIGHT * scale) / 2)
+            .w(cached.width * scale).h(LABEL_HEIGHT * scale);
+          const opacity = cached.alpha * (single ? primitive.opacity ?? 1 : 1);
+          if (opacity !== 1) sprite.opacity(opacity);
+          if (single) result.push(sprite);
+          else box.child(sprite);
+          if (cached.alpha === 1) continue;
+        }
+        let text = div().absolute().left(left).top(top)
           .w(line.width * zoom).h(line.height * zoom).font_family(canvasFont(primitive.fontFamily))
-          .text_size(fontSize).line_height(primitive.lineHeight * zoom / fontSize)
+          .text_size(fontSize).line_height(lineHeight)
           .font_weight(primitive.bold ? 700 : 400).text_color(primitive.color).whitespace_nowrap();
         if (primitive.italic) text = text.italic();
         if (primitive.textAlign === "left") text = text.text_left();
         else if (primitive.textAlign === "right") text = text.text_right();
         else text = text.text_center();
         text.child(line.text);
-        if (single) {
-          text.overflow_hidden();
-          result.push(primitive.opacity == null ? text : text.opacity(primitive.opacity));
-        } else box.child(text);
+        const opacity = (single ? primitive.opacity ?? 1 : 1) * (cached ? 1 - cached.alpha : 1);
+        if (opacity !== 1) text = text.opacity(opacity);
+        if (single) result.push(text.overflow_hidden());
+        else box.child(text);
       }
       if (box) result.push(primitive.opacity == null ? box : box.opacity(primitive.opacity));
       continue;
@@ -83,7 +99,7 @@ function paintPrimitives(primitives, camera, window, zooming, size) {
 }
 
 const shapes = new WeakMap();
-export function renderShape(node, camera, colors, window, size) {
+export function renderShape(node, camera, colors, window, size, labels = null) {
   // Source edits replace node objects. Gesture geometry, inline editing,
   // loaded images, and palette previews can change without replacing them.
   let item = shapes.get(node);
@@ -97,10 +113,10 @@ export function renderShape(node, camera, colors, window, size) {
       muted:colors.muted, primitives:shapePrimitives(node, colors) };
     shapes.set(node, item);
   }
-  return paintPrimitives(item.primitives, camera, window, colors.zooming, size);
+  return paintPrimitives(item.primitives, camera, window, size, labels);
 }
 
-export function renderEdge(edge, sourceNode, targetNode, camera, colors, window, allNodes = [sourceNode, targetNode], painted = null, size = null) {
+export function renderEdge(edge, sourceNode, targetNode, camera, colors, window, allNodes = [sourceNode, targetNode], painted = null, size = null, labels = null) {
   const item = edgeItem(edge, sourceNode, targetNode, allNodes);
   const { geometry } = item;
   const { zoom, x, y } = camera;
@@ -114,5 +130,5 @@ export function renderEdge(edge, sourceNode, targetNode, camera, colors, window,
     item.stroke = stroke; item.text = text; item.border = colors.border; item.panel = colors.panel;
   }
   if (painted) painted.set(edge.id, item);
-  return paintPrimitives(item.primitives, camera, window, colors.zooming, size);
+  return paintPrimitives(item.primitives, camera, window, size, labels);
 }
