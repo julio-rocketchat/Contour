@@ -17,7 +17,7 @@ Install [Herdr Desktop](https://herdr.dev/download/) and [D2](https://d2lang.com
 | Desktop | Requirements |
 | --- | --- |
 | macOS, Apple silicon | Apple Command Line Tools (`xcode-select --install`); `brew install d2` if needed. No extra Python packages. |
-| Linux, x64 or arm64 | Python 3.12 with `venv`, Liberation Sans, and `wl-clipboard` on Wayland or `xclip` on X11 for image paste. Use a glibc distribution with Vulkan support. |
+| Linux, x64 or arm64 | Python 3.12 with `venv`, Liberation Sans, and `wl-clipboard` on Wayland or `xclip` on X11 for image paste. Use glibc with Vulkan, EGL, OpenGL and Fontconfig (`libegl1 libgl1 libfontconfig1` on Ubuntu). |
 | Windows, x64 | Native Herdr, Python 3.12 x64 and D2 for Windows. Run the installer in PowerShell, not inside WSL. |
 
 On Linux and Windows, setup downloads [pinned wheels](contour/mods/d2-studio/requirements.txt) into `contour-runtime` under Herdr’s home. It does not change your system Python. When copying the gallery folder yourself, run `mods/d2-studio/setup_runtime.py` once with Python 3.12.

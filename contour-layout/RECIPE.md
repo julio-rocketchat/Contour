@@ -37,7 +37,7 @@ Copy `layouts/herdr-contour.json` and `layouts/herdr-contour.png` under the same
 
 ## Watch out
 
-- Check that `herdr-app` and `d2` are on PATH (reference versions 0.1.21 and 0.10.1). On macOS use Apple Command Line Tools. Linux requires glibc, Liberation Sans and wl-clipboard (Wayland) or xclip (X11) for pasting images. Windows requires the native x64 app, not WSL.
+- Check that `herdr-app` and `d2` are on PATH (reference versions 0.1.21 and 0.10.1). On macOS use Apple Command Line Tools. Linux requires glibc, Vulkan, EGL, OpenGL, Fontconfig, Liberation Sans and wl-clipboard (Wayland) or xclip (X11) for pasting images. Windows requires the native x64 app, not WSL.
 - **Windows and Linux only:** obtain consent before downloading packages. From Herdr’s home, run `py -3.12 mods/d2-studio/setup_runtime.py` in PowerShell or `python3.12 mods/d2-studio/setup_runtime.py` on Linux with venv installed. It installs hash-pinned binary wheels into `contour-runtime`. Respect `HERDR_APP_HOME`. Restart Herdr after PATH changes. Do not copy the recipe or screenshot into the mod.
 - Unpositioned objects start on the editor grid, not the D2 engine’s layout. Pinned coordinates need TALA in an external D2 renderer. In Split, compile a portable copy, never rewrite the document for preview. Preview pauses on external URLs and imports. Unsupported D2 features may require Source mode. Keep relative assets with their source. Imported icons should be artwork you may legally use.
 - Existing mod folders may hold local customizations. Avoid simultaneously editing the same file in multiple views. Never publish drafts, user paths or caches. An empty desktop check must not open the last file or start background work.

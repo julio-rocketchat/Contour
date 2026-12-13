@@ -40,7 +40,9 @@ export function sceneToSvg(scene, { background = true, padding = 24 } = {}) {
     }
     const clip = primitive.box, id = `text-clip-${index}`;
     parts.push(`<defs><clipPath id="${id}"><rect x="${clip.x}" y="${clip.y}" width="${clip.width}" height="${clip.height}"/></clipPath></defs>`);
-    parts.push(`<g clip-path="url(#${id})" fill="${xml(primitive.color)}" font-family="${xml(primitive.fontFamily)}" font-size="${primitive.fontSize}" font-weight="${primitive.bold ? 700 : 400}" font-style="${primitive.italic ? "italic" : "normal"}">`);
+    const family = primitive.fontFamily === "Helvetica" ? "Helvetica, Arial, Liberation Sans, sans-serif"
+      : `${xml(primitive.fontFamily)}, Consolas, Liberation Mono, monospace`;
+    parts.push(`<g clip-path="url(#${id})" fill="${xml(primitive.color)}" font-family="${family}" font-size="${primitive.fontSize}" font-weight="${primitive.bold ? 700 : 400}" font-style="${primitive.italic ? "italic" : "normal"}">`);
     const anchor = primitive.textAlign === "left" ? "start" : primitive.textAlign === "right" ? "end" : "middle";
     for (const line of primitive.lines) {
       const x = line.x + (anchor === "middle" ? line.width / 2 : anchor === "end" ? line.width : 0);

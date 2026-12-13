@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
-from PIL import Image
+from PIL import Image, ImageChops
 
 home = Path(os.environ['HERDR_APP_HOME'])
 output = Path(sys.argv[1]).resolve()
@@ -37,10 +37,15 @@ def capture(name, color):
         status = json.loads(app('status').stdout)
         if status['errors']:
             raise RuntimeError(status['errors'])
+        if name == 'split' and not any((home / 'data').glob('d2-preview-*.png')):
+            continue
         app('shot', target)
         with Image.open(target) as shot:
             # Require visible diagram nodes, not just a successful window launch.
-            colors = shot.convert('RGB').getcolors(100000)
+            region = shot.crop((shot.width // 2, shot.height // 6, shot.width, shot.height * 5 // 6)) if name == 'split' else shot
+            colors = region.convert('RGB').getcolors(100000)
+            if name == 'split' and not any(rgb == (37, 39, 72) and n >= 40 for n, rgb in colors or []):
+                continue
             area = sum(count for count, rgb in colors or [] if max(abs(a-b) for a,b in zip(color,rgb)) <= 2)
             if area > (400 if name == 'canvas' else shot.width * shot.height // 6):
                 print(name, shot.size, flush=True)
@@ -62,7 +67,23 @@ try:
     capture('obsidian', (16, 17, 19))
     app('do', 'd2-studio.split')
     capture('split', (255, 255, 255))
-    assert any((home / 'data').glob('d2-preview-*.png')), 'D2 did not produce the preview'
+    if os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted' and sys.platform != 'darwin':
+        # Never change a developer's clipboard. Exercise the real OS on disposable runners.
+        original = output / 'canvas.png'
+        if sys.platform == 'win32':
+            subprocess.run(['powershell.exe', '-NoProfile', '-STA', '-Command',
+                            'Add-Type -AssemblyName System.Windows.Forms; '
+                            '$image=[Drawing.Image]::FromFile($env:CONTOUR_SHOT); '
+                            '[Windows.Forms.Clipboard]::SetImage($image); $image.Dispose()'],
+                           env=dict(env, CONTOUR_SHOT=str(original)), check=True)
+        else:
+            subprocess.run(['xclip', '-selection', 'clipboard', '-t', 'image/png', '-i', original], check=True)
+        asset = json.loads(subprocess.check_output([sys.executable, '-B', home / 'mods/d2-studio/clipboard_image.py',
+                                                    home, fixture], env=env))
+        with Image.open(original) as before, Image.open(asset['filePath']) as after:
+            assert before.size == after.size
+            assert not ImageChops.difference(after.convert('RGB'), before.convert('RGB')).getbbox()
+            print('Native image clipboard:', after.size, flush=True)
 finally:
     if process.poll() is None:
         app('do', 'window.close', check=False)
