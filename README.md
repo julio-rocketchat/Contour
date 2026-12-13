@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/contour-dark.svg">
-    <img src="assets/contour-light.svg" width="360" alt="Contour">
-  </picture>
+  <img src="assets/contour.svg" width="360" alt="Contour">
 </h1>
 
 <p align="center"><strong>Draw in Herdr. Share editable D2.</strong></p>

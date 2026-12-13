@@ -1,5 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="501" height="136" viewBox="0 10 501 136" fill="none" stroke-width="6" stroke-linecap="round">
   <title>Contour</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      path:nth-of-type(1) { stroke: #F5F5F6; }
+      path:nth-of-type(2) { stroke: #E1E3E7; }
+      path:nth-of-type(3) { stroke: #C9CBD2; }
+      path:nth-of-type(4) { stroke: #A9AEB9; }
+      path:nth-of-type(5) { stroke: #878C9A; }
+      path:nth-of-type(6) { stroke: #676E7B; }
+      path[fill] { fill: #F4F4F6; }
+    }
+  </style>
   <path stroke="#B1B6BF" d="M5 61C30 61 34 14 67 14S105 61 132 48Q148 41 163 19"/>
   <path stroke="#969CA7" d="M5 77C33 77 37 30 69 30S105 77 134 64Q150 57 163 35"/>
   <path stroke="#7B828F" d="M5 93C36 93 40 46 71 46S105 93 136 80Q152 73 163 51"/>
