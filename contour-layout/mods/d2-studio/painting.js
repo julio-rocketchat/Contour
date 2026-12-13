@@ -7,12 +7,20 @@ import { LABEL_EM, LABEL_HEIGHT, LABEL_PAD } from "./label-cache.js";
 // GPUI elements belong to one render pass. Paths are immutable and can be
 // reused while panning. Retain only the last scale of each live primitive.
 const paths = new WeakMap();
+
+function percentage(offset, span) {
+  const value = offset * 100 / span;
+  // Fractional resizes can leave nearly aligned arrowhead corners. Herdr
+  // accepts decimal percentages, not JS exponent notation below 1e-6.
+  return (value > 0 && value < 1e-6 ? value.toFixed(18) : value) + "%";
+}
+
 function buildPath(primitive, b, zoom, fill) {
   const builder = fill ? PathBuilder.fill() : PathBuilder.stroke(primitive.width * zoom);
   // Filled paths have no pixel-width stroke. Native relative coordinates
   // let the same geometry follow the element's bounds at every scale.
-  const px = x => fill && b.width ? (x-b.x)*100/b.width + "%" : (x-b.x)*zoom;
-  const py = y => fill && b.height ? (y-b.y)*100/b.height + "%" : (y-b.y)*zoom;
+  const px = x => fill && b.width ? percentage(x - b.x, b.width) : (x - b.x) * zoom;
+  const py = y => fill && b.height ? percentage(y - b.y, b.height) : (y - b.y) * zoom;
   for (const command of primitive.commands) {
     if (command[0] === "M") builder.move_to(px(command[1]), py(command[2]));
     else if (command[0] === "L") builder.line_to(px(command[1]), py(command[2]));

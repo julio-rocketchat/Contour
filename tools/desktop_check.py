@@ -95,9 +95,12 @@ def check(home):
             subprocess.run([python, '-B', '-X', 'utf8', mod / 'tests' / test], check=True, env=env)
     if len(sys.argv) == 2:
         subprocess.run([python, '-B', '-X', 'utf8', ROOT / 'tools/visual_check.py', sys.argv[1], home], env=env, check=True)
-    # The installer must leave a customized mod alone.
-    (mod / 'main.js').write_bytes(b'local changes')
-    assert subprocess.run(install, env=env).returncode and (mod / 'main.js').read_bytes() == b'local changes'
+    # Test native path parsing in this disposable copy. The installer must
+    # then treat the replacement entry point as a customization and leave it alone.
+    probe = (ROOT / 'tools/resize-check.js').read_bytes()
+    (mod / 'main.js').write_bytes(probe)
+    subprocess.run(['herdr-app', 'check', mod], env=env, check=True)
+    assert subprocess.run(install, env=env).returncode and (mod / 'main.js').read_bytes() == probe
     print(f'Checked both packages, D2, rename, {expected} icons, folder and ZIP imports.')
 
 
